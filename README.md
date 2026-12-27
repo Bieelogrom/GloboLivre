@@ -48,7 +48,7 @@ O que terá:
 | 🔎 | **Busca** | Ir a um lugar pelo nome ou pelas coordenadas |
 | 📍 | **Lugares** | Criar marcadores, caminhos e polígonos, organizados em pastas |
 | 📏 | **Medição** | Medir distâncias, perímetros e áreas |
-| 📂 | **KML e KMZ** | Abrir e salvar nesses formatos |
+| 📂 | **KML e KMZ** | Abrir do computador ou por endereço HTTP, e salvar nesses formatos |
 | 📷 | **Imagem** | Salvar a vista atual |
 
 Também estão previstos cache em disco e interface em português e inglês.
@@ -64,11 +64,13 @@ Veja a [lista completa, com prioridades](docs/funcionalidades.md).
 - [x] Tecnologia: Electron, CesiumJS, TypeScript e React
 - [x] Mapas de fábrica: satélite da NASA, OpenStreetMap e OpenTopoMap
 - [x] Janela do programa e tela inicial de projetos
+- [x] Configurações, modo escuro e frase aleatória na tela inicial
+- [x] Atualização pelo Git, de dentro do programa
 - [x] Globo com relevo e importação de mapas por URL
 - [x] Marcadores, caminhos e polígonos
 - [x] Busca, medição e salvar imagem
 - [ ] Pastas de lugares
-- [ ] KML e KMZ
+- [ ] KML e KMZ, do computador ou por endereço HTTP
 - [ ] Interface em inglês
 - [ ] Instalador
 
@@ -82,6 +84,9 @@ npm start
 ```
 
 No Windows, também dá para abrir com dois cliques em `GloboLivre.cmd`, que instala o que faltar.
+
+Para atualizar, use **Configurações → Procurar atualizações**. Isso exige ter baixado o projeto com `git clone`; mudanças
+suas nunca são sobrescritas.
 
 Para testar: `npm test` (regras do projeto) e `npm run test:tela` (abre o programa e usa as telas).
 

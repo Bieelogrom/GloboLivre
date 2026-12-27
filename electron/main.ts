@@ -1,10 +1,13 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, session, shell, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, session, shell, type IpcMainInvokeEvent } from 'electron';
+import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { EXTENSAO, lerProjeto, type Aberto } from '../src/comum/projeto';
-import { carregarProjeto, gravarProjeto, Recentes } from './arquivos';
+import type { Tema } from '../src/comum/config';
+import { carregarProjeto, Configuracao, gravarProjeto, Recentes } from './arquivos';
+import { aplicar, verificar } from './atualizacao';
 
 const raiz = app.getAppPath();
 const ORIGEM = 'app://local';
@@ -20,6 +23,19 @@ protocol.registerSchemesAsPrivileged([
 let janela: BrowserWindow | null = null;
 let caminhoAtual: string | null = null;
 let recentes: Recentes;
+let config: Configuracao;
+
+const TEMAS = { sistema: 'system', claro: 'light', escuro: 'dark' } as const satisfies Record<Tema, string>;
+const aplicarTema = () => { nativeTheme.themeSource = TEMAS[config.atual.tema]; };
+
+/** Abre o preparador à parte: ele espera esta janela fechar, instala o que mudou e abre a versão nova. */
+function reabrirAtualizado() {
+  const espera = `--espera=${process.pid}`;
+  const [programa, args] = process.platform === 'win32'
+    ? ['cmd.exe', ['/c', 'start', '', 'GloboLivre.cmd', espera]] : ['node', ['ferramentas/abrir.mjs', espera]];
+  spawn(programa, args, { cwd: raiz, detached: true, stdio: 'ignore' }).unref();
+  app.quit();
+}
 
 function arquivoLocal(url: string): string | null {
   const p = decodeURIComponent(new URL(url).pathname);
@@ -90,6 +106,10 @@ function registrarCanais() {
     await writeFile(r.filePath, Buffer.from(png));
     return r.filePath;
   });
+  atender('config', () => config.atual);
+  atender('mudarConfig', async (p: unknown) => { const t = config.mudar(p); aplicarTema(); await t; });
+  atender('procurarAtualizacao', () => verificar(raiz));
+  atender('aplicarAtualizacao', async () => { await aplicar(raiz); setTimeout(reabrirAtualizado, 300); });
   atender('sair', () => { caminhoAtual = null; janela?.setTitle('GloboLivre'); });
 }
 
@@ -147,7 +167,9 @@ else {
   void app.whenReady().then(async () => {
     if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
     recentes = new Recentes(path.join(app.getPath('userData'), 'recentes.json'));
-    await recentes.carregar();
+    config = new Configuracao(path.join(app.getPath('userData'), 'config.json'));
+    await Promise.all([recentes.carregar(), config.carregar()]);
+    aplicarTema();
     session.defaultSession.setPermissionRequestHandler((_w, _p, responder) => responder(false));
     // Programas de computador não devem enviar Referer ao OpenStreetMap.
     session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ['http://*/*', 'https://*/*'] }, (d, continuar) => {

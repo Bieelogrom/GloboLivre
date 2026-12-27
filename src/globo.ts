@@ -3,6 +3,7 @@ import {
   HeadingPitchRange, HeightReference, ImageryLayer, LabelStyle, Math as CMath, Rectangle, ScreenSpaceEventHandler, ScreenSpaceEventType,
   UrlTemplateImageryProvider, VerticalOrigin,
 } from 'cesium';
+import { creditoDe, doCatalogo } from './comum/catalogo';
 import type { Camera, Lugar, Mapa, Posicao } from './comum/projeto';
 import { criarRelevo } from './relevo';
 
@@ -11,7 +12,7 @@ CreditDisplay.cesiumCredit = new Credit('CesiumJS', true);
 
 export interface Ponto { lat: number; lon: number; elevacao: number | null }
 interface Avisos {
-  camera(c: Camera): void; vista(altura: number, direcao: number): void; ponteiro(p: Ponto | null): void; falhaNoMapa(id: string): void;
+  camera(c: Camera): void; vista(altura: number, direcao: number, lat: number): void; ponteiro(p: Ponto | null): void; falhaNoMapa(id: string): void;
   desenho(p: Posicao): void; fimDoDesenho(): void; lugar(id: string): void;
 }
 
@@ -36,7 +37,7 @@ function alfinete(cor: string) {
 export class GloboVivo {
   private widget: CesiumWidget;
   private entrada: ScreenSpaceEventHandler;
-  private camadas = new Map<string, { chave: string; camada: ImageryLayer }>();
+  private camadas = new Map<string, { chave: string; partes: ImageryLayer[] }>();
   private comRelevo = false;
   private quadro = 0;
   private mouse: Cartesian2 | null = null;
@@ -55,13 +56,13 @@ export class GloboVivo {
       orientation: { heading: CMath.toRadians(inicial.direcao), pitch: CMath.toRadians(inicial.inclinacao), roll: 0 },
     });
     camera.percentageChanged = 0.01;
-    const vista = () => avisos.vista(camera.positionCartographic.height, CMath.toDegrees(camera.heading));
+    const vista = () => avisos.vista(camera.positionCartographic.height, CMath.toDegrees(camera.heading), CMath.toDegrees(camera.positionCartographic.latitude));
     camera.changed.addEventListener(vista);
     camera.moveEnd.addEventListener(() => {
       vista();
       avisos.camera(this.camera());
     });
-    avisos.vista(inicial.altura, inicial.direcao);
+    avisos.vista(inicial.altura, inicial.direcao, inicial.lat);
     this.entrada = new ScreenSpaceEventHandler(scene.canvas);
     this.entrada.setInputAction((m: { endPosition: Cartesian2 }) => {
       this.mouse = m.endPosition.clone();
@@ -112,27 +113,35 @@ export class GloboVivo {
     camadas.removeAll(false);
     const novas: typeof this.camadas = new Map();
     for (const m of [...lista].reverse()) {
-      const chave = JSON.stringify([m.url, m.credito, m.nivelMax]);
+      const chave = JSON.stringify([m.url, creditoDe(m), m.nivelMax]);
       let item = this.camadas.get(m.id);
       if (item?.chave === chave) this.camadas.delete(m.id);
-      else item = { chave, camada: this.criarCamada(m) };
-      item.camada.alpha = m.alfa;
-      item.camada.show = m.visivel;
-      camadas.add(item.camada);
+      else item = { chave, partes: this.criarCamadas(m) };
+      for (const parte of item.partes) {
+        parte.alpha = m.alfa;
+        parte.show = m.visivel;
+        camadas.add(parte);
+      }
       novas.set(m.id, item);
     }
-    for (const { camada } of this.camadas.values()) camada.destroy();
+    for (const { partes } of this.camadas.values()) for (const p of partes) p.destroy();
     this.camadas = novas;
     this.widget.scene.requestRender();
   }
 
-  private criarCamada(m: Mapa) {
+  private criarCamadas(m: Mapa): ImageryLayer[] {
+    const credito = creditoDe(m);
     const provedor = new UrlTemplateImageryProvider({
       url: m.url.replaceAll('{-y}', '{reverseY}'), maximumLevel: m.nivelMax,
-      credit: m.credito ? new Credit(m.credito.replace(/&/g, '&amp;').replace(/</g, '&lt;'), true) : undefined,
+      credit: credito ? new Credit(credito.replace(/&/g, '&amp;').replace(/</g, '&lt;'), true) : undefined,
     });
     provedor.errorEvent.addEventListener(() => this.avisos.falhaNoMapa(m.id));
-    return new ImageryLayer(provedor);
+    const partes = [new ImageryLayer(provedor)];
+    const detalhe = doCatalogo(m)?.detalhe;
+    if (detalhe) partes.push(new ImageryLayer(new UrlTemplateImageryProvider({ url: detalhe.url, maximumLevel: detalhe.nivelMax }), {
+      minimumTerrainLevel: 8, colorToAlpha: Color.BLACK, colorToAlphaThreshold: 0.002,
+    }));
+    return partes;
   }
 
   relevo(sim: boolean) {

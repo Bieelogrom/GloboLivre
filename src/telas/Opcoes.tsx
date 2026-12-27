@@ -1,8 +1,7 @@
 import type { Coordenadas, Unidades } from '../comum/projeto';
 
-interface Valores { relevo: boolean; unidades: Unidades; coordenadas: Coordenadas }
-/** Campos iguais na criação e nas configurações do projeto. */
-export function Opcoes({ valores: v, mudar }: { valores: Valores; mudar(p: Partial<Valores>): void }) {
+interface Formato { unidades: Unidades; coordenadas: Coordenadas }
+export function CamposFormato({ valores: v, mudar }: { valores: Formato; mudar(p: Partial<Formato>): void }) {
   return (
     <>
       <label>Unidades
@@ -19,6 +18,16 @@ export function Opcoes({ valores: v, mudar }: { valores: Valores; mudar(p: Parti
           <option value="gm">Graus e minutos decimais</option>
         </select>
       </label>
+    </>
+  );
+}
+
+interface Valores extends Formato { relevo: boolean }
+/** Campos iguais na criação e nas configurações do projeto. */
+export function Opcoes({ valores: v, mudar }: { valores: Valores; mudar(p: Partial<Valores>): void }) {
+  return (
+    <>
+      <CamposFormato valores={v} mudar={mudar} />
       <label className="marcar">
         <input type="checkbox" name="relevo" checked={v.relevo} onChange={(e) => mudar({ relevo: e.target.checked })} />
         Mostrar relevo 3D

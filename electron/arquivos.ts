@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { CONFIG_PADRAO, lerConfig } from '../src/comum/config';
 import { lerProjeto, type Projeto, type Recente } from '../src/comum/projeto';
 
 const TAMANHO_MAX = 20 * 1024 * 1024;
@@ -26,6 +27,21 @@ export async function carregarProjeto(caminho: string): Promise<Projeto> {
   let dados: unknown;
   try { dados = JSON.parse(conteudo); } catch { throw new Error('O arquivo está danificado ou não é um projeto do GloboLivre.'); }
   return lerProjeto(dados);
+}
+
+export class Configuracao {
+  atual = CONFIG_PADRAO;
+  constructor(private arquivo: string) {}
+  async carregar() {
+    try { this.atual = lerConfig(JSON.parse(await readFile(this.arquivo, 'utf8'))); } catch { /* ainda não existe: fica o padrão */ }
+  }
+  async mudar(p: unknown) {
+    this.atual = lerConfig({ ...this.atual, ...(p && typeof p === 'object' ? p : {}) });
+    const copia = this.atual;
+    const tarefa = fila.then(async () => { await mkdir(path.dirname(this.arquivo), { recursive: true }); await gravar(this.arquivo, copia); });
+    fila = tarefa.catch(() => {});
+    return tarefa;
+  }
 }
 
 export class Recentes {

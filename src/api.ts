@@ -1,3 +1,4 @@
+import type { Atualizacao, Config } from './comum/config';
 import type { Aberto, Projeto, Recente } from './comum/projeto';
 
 export interface Api {
@@ -7,6 +8,10 @@ export interface Api {
   abrir(caminho?: string): Promise<Aberto | null>;
   salvar(projeto: Projeto): Promise<void>;
   sair(): Promise<void>;
+  config(): Promise<Config>;
+  mudarConfig(p: Partial<Config>): Promise<void>;
+  procurarAtualizacao(): Promise<Atualizacao>;
+  aplicarAtualizacao(): Promise<void>;
   salvarImagem(png: ArrayBuffer, nome: string): Promise<string | null>;
   aoFechar(salvarAgora: () => Promise<void>): () => void;
 }

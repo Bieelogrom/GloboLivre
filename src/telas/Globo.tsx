@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, mensagem } from '../api';
-import { CATALOGO, novoMapa } from '../comum/catalogo';
+import { CATALOGO, creditoDe, novoMapa, semMaisDetalhe } from '../comum/catalogo';
 import { buscar, type Resultado } from '../busca';
 import { medir } from '../comum/medidas';
 import {
@@ -50,7 +50,7 @@ const FERRAMENTAS: { tipo: Ferramenta; nome: string; dica: string }[] = [
   { tipo: 'medir', nome: 'Medir', dica: 'Clique em dois ou mais pontos.' },
 ];
 
-export default function Globo({ inicial, aoSair }: { inicial: Projeto; aoSair(): void }) {
+export default function Globo({ inicial, aoSair, aoConfigurar }: { inicial: Projeto; aoSair(): void; aoConfigurar(): void }) {
   const [projeto, setProjeto] = useState(inicial);
   const atual = useRef(inicial);
   const { estado, erro, agora, agendar } = useSalvamento(atual);
@@ -58,7 +58,7 @@ export default function Globo({ inicial, aoSair }: { inicial: Projeto; aoSair():
   const globo = useRef<GloboVivo | null>(null);
   const configuracoes = useRef<HTMLDialogElement>(null);
   const adicionar = useRef<HTMLDialogElement>(null);
-  const [vista, setVista] = useState({ altura: inicial.camera.altura, direcao: inicial.camera.direcao });
+  const [vista, setVista] = useState({ altura: inicial.camera.altura, direcao: inicial.camera.direcao, lat: inicial.camera.lat });
   const [ponto, setPonto] = useState<Ponto | null>(null);
   const [falhas, setFalhas] = useState<ReadonlySet<string>>(new Set());
   const [painel, setPainel] = useState(true);
@@ -94,7 +94,7 @@ export default function Globo({ inicial, aoSair }: { inicial: Projeto; aoSair():
   useEffect(() => {
     let primeira = true; // o primeiro aviso é a própria abertura, não um movimento
     const g = new GloboVivo(alvo.current!, inicial.camera, {
-      vista: (altura, direcao) => setVista({ altura, direcao }), ponteiro: setPonto,
+      vista: (altura, direcao, lat) => setVista({ altura, direcao, lat }), ponteiro: setPonto,
       falhaNoMapa: (id) => setFalhas((f) => (f.has(id) ? f : new Set(f).add(id))),
       camera: (camera) => {
         if (primeira) { primeira = false; return; }
@@ -138,7 +138,7 @@ export default function Globo({ inicial, aoSair }: { inicial: Projeto; aoSair():
   }
   async function foto() {
     try {
-      const creditos = projeto.mapas.filter((m) => m.visivel && m.alfa > 0 && m.credito).map((m) => m.credito);
+      const creditos = projeto.mapas.filter((m) => m.visivel && m.alfa > 0 && creditoDe(m)).map(creditoDe);
       if (projeto.relevo) creditos.push('Relevo: Terrain Tiles (Mapzen, AWS Open Data)');
       const salvo = await api.salvarImagem(await globo.current!.imagem(creditos.join('  |  ')), projeto.nome);
       if (salvo) setAviso({ texto: 'Imagem salva.' });
@@ -261,6 +261,7 @@ export default function Globo({ inicial, aoSair }: { inicial: Projeto; aoSair():
       <footer>
         <span className="coordenadas">{ponto ? formatarCoordenadas(ponto.lat, ponto.lon, projeto.coordenadas) : 'Passe o mouse sobre o globo'}</span>
         {ponto?.elevacao != null && <span>Elevação: {formatarAltura(ponto.elevacao, projeto.unidades)}</span>}
+        {semMaisDetalhe(projeto.mapas, vista.altura - (ponto?.elevacao ?? 0), vista.lat) && <span className="limite" role="status">Este mapa não tem mais detalhe. Afaste ou adicione outro mapa.</span>}
         <span className="direita">Altitude da câmera: {formatarAltura(vista.altura, projeto.unidades)}</span>
       </footer>
 
@@ -271,7 +272,7 @@ export default function Globo({ inicial, aoSair }: { inicial: Projeto; aoSair():
             <input defaultValue={projeto.nome} maxLength={120} onChange={(e) => { if (e.target.value.trim()) mudar({ nome: e.target.value }); }} />
           </label>
           <Opcoes valores={projeto} mudar={mudar} />
-          <button className="principal">Concluir</button>
+          <div className="acoes"><button className="esquerda" onClick={aoConfigurar}>Configurações do programa</button><button className="principal">Concluir</button></div>
         </form>
       </dialog>
       <AdicionarMapa ref={adicionar} aoAdicionar={(m) => mudar({ mapas: [m, ...projeto.mapas] })} />

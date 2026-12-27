@@ -7,6 +7,10 @@ contextBridge.exposeInMainWorld('globolivre', {
   abrir: (caminho?: string) => ipcRenderer.invoke('abrir', caminho),
   salvar: (projeto: unknown) => ipcRenderer.invoke('salvar', projeto),
   salvarImagem: (png: ArrayBuffer, nome: string) => ipcRenderer.invoke('salvarImagem', png, nome),
+  config: () => ipcRenderer.invoke('config'),
+  mudarConfig: (p: unknown) => ipcRenderer.invoke('mudarConfig', p),
+  procurarAtualizacao: () => ipcRenderer.invoke('procurarAtualizacao'),
+  aplicarAtualizacao: () => ipcRenderer.invoke('aplicarAtualizacao'),
   sair: () => ipcRenderer.invoke('sair'),
   aoFechar: (salvarAgora: () => Promise<void>) => {
     const f = () => salvarAgora().then(

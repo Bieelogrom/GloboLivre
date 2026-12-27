@@ -30,3 +30,6 @@ node_modules/
 dist/
 dist-electron/
 teste/saida/
+
+# Outros 
+*.cmd

@@ -16,6 +16,10 @@ Rascunho de 2026-12-26. As prioridades são **propostas**, ainda não decisões.
 | 0.2 | Tela inicial de projetos ao abrir o programa | P0 |
 | 0.3 | Criar projeto com configurações: nome, mapa base, relevo, local inicial, unidades e formato de coordenadas | P0 |
 | 0.4 | Abrir projeto salvo em arquivo e lista de projetos recentes | P0 |
+| 0.8 | Configurações do programa, abertas pela tela inicial | P0 |
+| 0.9 | Modo escuro: claro, escuro ou igual ao sistema | P0 |
+| 0.10 | Procurar e baixar atualizações pelo repositório Git | P0 |
+| 0.11 | Frase aleatória na tela inicial, vinda do Wikiquote | P0 |
 | 0.5 | Alterar as configurações do projeto depois de criado | P1 |
 | 0.6 | Miniatura da última vista nos projetos recentes | P2 |
 | 0.7 | Modelos de projeto prontos | P2 |
@@ -81,7 +85,9 @@ Um projeto guarda os mapas importados, os lugares, a posição da câmera e as c
 | # | Funcionalidade | Prioridade |
 |---|---|---|
 | 5.1 | Abrir e salvar KML e KMZ | P1 |
-| 5.2 | Links de rede KML com atualização automática | P2 |
+| 5.2 | Adicionar KML e KMZ por endereço HTTP/HTTPS, importando uma cópia editável | P1 |
+| 5.11 | Manter um KML/KMZ ligado ao endereço, com botão "Atualizar" e intervalo opcional | P1 |
+| 5.12 | Seguir links de rede dentro do KML, com limite de quantidade | P1 |
 | 5.3 | GeoJSON | P2 |
 | 5.4 | Shapefile | P2 |
 | 5.5 | GPX | P2 |
@@ -181,8 +187,8 @@ A referência são os plugins de mapas web do QGIS. Chaves de API de um mapa fic
 
 1. **Tecnologia:** Electron, CesiumJS, TypeScript, React e Vite. Um [protótipo](../prototipo/README.md) mediu cerca de
    60 quadros por segundo antes da escolha.
-2. **Mapas de fábrica:** satélite Blue Marble (NASA), OpenStreetMap e OpenTopoMap. O Blue Marble serve para a visão geral
-   do planeta, sem detalhe de ruas. O mosaico Sentinel-2 da EOX ficou de fora porque é gratuito só para uso não comercial.
+2. **Mapas de fábrica:** satélite Blue Marble (NASA), OpenStreetMap e OpenTopoMap. De perto, o satélite
+   usa o mosaico Landsat WELD de 1999, também da NASA, com cerca de 30 m por pixel. O mosaico Sentinel-2 da EOX ficou de fora porque é gratuito só para uso não comercial.
 3. **Relevo:** Terrain Tiles (AWS Open Data).
 4. **Projeto:** arquivo `.globolivre`, em JSON, salvo automaticamente.
 5. **Licença:** GPLv3 ou posterior (`GPL-3.0-or-later`).

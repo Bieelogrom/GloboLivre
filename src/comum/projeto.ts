@@ -91,6 +91,9 @@ export function lerProjeto(dados: unknown): Projeto {
   };
 }
 
+/** Tamanho no chão de um pixel de um mapa da web, no nível e na latitude dados. */
+export const metrosPorPixel = (nivel: number, lat: number) => (156543.034 * Math.cos((lat * Math.PI) / 180)) / 2 ** nivel;
+
 const fixo = (n: number, casas: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
 
 export function formatarCoordenadas(lat: number, lon: number, formato: Coordenadas): string {

@@ -3,12 +3,20 @@ import { api, mensagem } from '../api';
 import logo from '../ativos/logo-escuro.png';
 import { CATALOGO, LOCAIS, novoMapa } from '../comum/catalogo';
 import { erroUrlMapa, lerGraus, VERSAO, type Aberto, type Coordenadas, type Mapa, type Recente, type Unidades } from '../comum/projeto';
+import type { Config } from '../comum/config';
+import { fraseAleatoria, type Frase } from '../frases';
+import { Icone } from './Icone';
 import { Opcoes } from './Opcoes';
 
 const amostra = (url: string) => url.replace('{z}', '5').replace('{x}', '11').replace('{y}', '18');
 const data = (ms: number) => new Date(ms).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' });
 
-export function Inicio({ aoAbrir }: { aoAbrir(a: Aberto): void }) {
+// Uma procura por vez que o programa abre, não a cada volta à tela inicial.
+let procura: Promise<boolean> | null = null;
+
+export function Inicio({ config, aoAbrir, aoConfigurar }: { config: Config; aoAbrir(a: Aberto): void; aoConfigurar(): void }) {
+  const [frase, setFrase] = useState<Frase | null>(null);
+  const [novaVersao, setNovaVersao] = useState(false);
   const [recentes, setRecentes] = useState<Recente[]>([]);
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -19,9 +27,21 @@ export function Inicio({ aoAbrir }: { aoAbrir(a: Aberto): void }) {
   const [local, setLocal] = useState('brasil');
   const [lat, setLat] = useState('');
   const [lon, setLon] = useState('');
-  const [op, setOp] = useState({ relevo: true, unidades: 'metrico' as Unidades, coordenadas: 'decimal' as Coordenadas });
+  const [op, setOp] = useState<{ relevo: boolean; unidades: Unidades; coordenadas: Coordenadas }>({ relevo: true, unidades: config.unidades, coordenadas: config.coordenadas });
 
   useEffect(() => { api.recentes().then(setRecentes, (e) => setErro(mensagem(e))); }, []);
+
+  useEffect(() => { setOp((o) => ({ ...o, unidades: config.unidades, coordenadas: config.coordenadas })); }, [config.unidades, config.coordenadas]);
+  useEffect(() => {
+    let ativo = true;
+    if (config.frases) void fraseAleatoria().then((f) => { if (ativo) setFrase(f); }); else setFrase(null);
+    return () => { ativo = false; };
+  }, [config.frases]);
+  useEffect(() => {
+    if (!config.procurarAtualizacoes) return;
+    procura ??= api.procurarAtualizacao().then((a) => a.situacao === 'disponivel', () => false);
+    void procura.then(setNovaVersao);
+  }, [config.procurarAtualizacoes]);
 
   async function tentar(f: () => Promise<Aberto | null>) {
     setErro('');
@@ -75,9 +95,18 @@ export function Inicio({ aoAbrir }: { aoAbrir(a: Aberto): void }) {
             </li>
           ))}
         </ul>
+        <button className="configurar" onClick={aoConfigurar}><Icone nome="ajustes" />Configurações{novaVersao && <em>Atualização</em>}</button>
       </aside>
 
       <main>
+        {config.frases && (
+          <figure className="frase">
+            {frase && <>
+              <blockquote>{frase.texto}</blockquote>
+              {frase.autor && <figcaption>{frase.autor}, via <a href={frase.fonte!} target="_blank" rel="noreferrer">Wikiquote</a> (CC BY-SA)</figcaption>}
+            </>}
+          </figure>
+        )}
         <form onSubmit={criar} noValidate>
           <h1>Novo projeto</h1>
           <label>Nome

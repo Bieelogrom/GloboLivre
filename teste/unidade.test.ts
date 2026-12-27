@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
+import { aplicar, verificar } from '../electron/atualizacao.ts';
+import { CONFIG_PADRAO, lerConfig } from '../src/comum/config.ts';
+import { metrosPorPixel } from '../src/comum/projeto.ts';
+import { extrairFrases } from '../src/frases.ts';
 import { medir } from '../src/comum/medidas.ts';
 import { erroUrlMapa, formatarAltura, formatarArea, formatarCoordenadas, formatarDistancia, lerCoordenadas, lerGraus, lerProjeto } from '../src/comum/projeto.ts';
 
@@ -51,4 +59,45 @@ test('confere lugares', () => {
   assert.equal(p.lugares[0].cor, '#FF5230'); assert.deepEqual(p.lugares[0].pontos, [[1, 2]]);
   assert.throws(() => lerProjeto({ ...base, lugares: [{ tipo: 'poligono', pontos: [[1, 2], [3, 4]] }] }), /Lugar 1/);
   assert.deepEqual(lerProjeto(base).lugares, []);
+});
+test('configuração inválida volta ao padrão', () => {
+  assert.deepEqual(lerConfig(null), CONFIG_PADRAO);
+  assert.deepEqual(lerConfig({ tema: 'escuro', frases: 'sim', outro: 1 }), { ...CONFIG_PADRAO, tema: 'escuro' });
+});
+test('extrai só frases curtas do próprio autor', () => {
+  const wiki = `== Obras ==
+* "Um [[mapa]] aberto na mesa já é [[viagem|meia viagem]]."<ref>Livro, p. 3</ref>
+** Página 3, comentário que não é frase nenhuma.
+* [[Outro autor citado aqui]]
+* Curta.
+* ${'Longa demais '.repeat(20)}.
+* Tem {{predefinição}} no meio desta frase de teste.
+== Sobre ==
+=== Amigos ===
+* Esta frase fala sobre o autor e não deve entrar.
+== Cartas ==
+* O caminho de volta também é ''paisagem'' para quem olha.`;
+  assert.deepEqual(extrairFrases(wiki), ['Um mapa aberto na mesa já é meia viagem.', 'O caminho de volta também é paisagem para quem olha.']);
+});
+test('atualiza pelo git sem tocar em trabalho local', async () => {
+  const t = mkdtempSync(path.join(tmpdir(), 'globolivre-git-'));
+  try {
+    const g = (d: string, ...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...a], { cwd: path.join(t, d), stdio: 'pipe' });
+    const commit = (d: string, arquivo: string, texto: string) => { writeFileSync(path.join(t, d, arquivo), texto); g(d, 'add', '.'); g(d, 'commit', '-m', `muda ${arquivo}`); };
+    g('', 'init', '-q', '-b', 'main', 'autor'); commit('autor', 'a.txt', '1');
+    g('', 'clone', '-q', '--bare', 'autor', 'origem.git'); g('', 'clone', '-q', 'origem.git', 'copia'); g('autor', 'remote', 'add', 'origin', path.join(t, 'origem.git'));
+    const copia = path.join(t, 'copia');
+    assert.equal((await verificar(copia)).situacao, 'em-dia');
+    commit('autor', 'b.txt', '2'); g('autor', 'push', '-q', 'origin', 'main');
+    const a = await verificar(copia);
+    assert.equal(a.situacao, 'disponivel'); assert.deepEqual(a.novidades, ['muda b.txt']); assert.equal(a.impedimento, null);
+    writeFileSync(path.join(copia, 'a.txt'), 'meu'); await assert.rejects(aplicar(copia), /ainda não estão em um commit/);
+    g('copia', 'checkout', '-q', '--', 'a.txt'); writeFileSync(path.join(copia, 'b.txt'), 'meu'); await assert.rejects(aplicar(copia), /recusou/);
+    rmSync(path.join(copia, 'b.txt')); await aplicar(copia);
+    assert.ok(existsSync(path.join(copia, 'b.txt'))); assert.equal((await verificar(copia)).situacao, 'em-dia');
+    assert.equal((await verificar(t)).situacao, 'sem-git');
+  } finally { rmSync(t, { recursive: true, force: true, maxRetries: 5 }); }
+});
+test('tamanho do pixel no chão', () => {
+  assert.ok(Math.abs(metrosPorPixel(8, 0) - 611.5) < 0.1); assert.ok(Math.abs(metrosPorPixel(12, 60) - 19.1) < 0.1);
 });

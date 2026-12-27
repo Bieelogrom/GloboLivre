@@ -10,6 +10,9 @@ const pasta = mkdtempSync(path.join(tmpdir(), 'globolivre-'));
 const saida = 'teste/saida';
 mkdirSync(saida, { recursive: true });
 const arquivo = path.join(pasta, 'Teste.globolivre');
+mkdirSync(path.join(pasta, 'perfil'));
+const arquivoConfig = path.join(pasta, 'perfil', 'config.json');
+writeFileSync(arquivoConfig, JSON.stringify({ tema: 'claro', procurarAtualizacoes: false })); // o teste não mexe no repositório
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const ler = () => JSON.parse(readFileSync(arquivo, 'utf8'));
 
@@ -69,6 +72,16 @@ try {
   await a.contem('Novo projeto');
   await ate('miniaturas', () => a.tela.js(`[...document.querySelectorAll('.cartao img')].every(i=>i.complete&&i.naturalWidth)`));
   await a.foto('1-inicio');
+  const fundo = () => a.tela.js(`getComputedStyle(document.querySelector('main')).backgroundColor`);
+  await ate('frase', () => a.tela.js(`document.querySelector('.frase blockquote')?.textContent.length > 10`));
+  console.log('ok  frase:', await a.tela.js(`document.querySelector('.frase figcaption')?.innerText ?? 'própria'`));
+  assert.equal(await fundo(), 'rgb(255, 243, 220)');
+  await a.clicar('Configurações'); await a.contem('Aparência');
+  await a.tela.js(`document.querySelector('[name=tema][value=escuro]').click()`); await ate('tema escuro', async () => (await fundo()) === 'rgb(27, 9, 38)');
+  await a.digitar('dialog[open] [name=unidades]', 'nautico'); await espera(300); await a.foto('6-configuracoes'); await a.clicar('Concluir');
+  assert.equal(await a.tela.js(`document.querySelector('main [name=unidades]').value`), 'nautico'); await a.foto('7-inicio-escuro');
+  await ate('configuração gravada', () => { const c = JSON.parse(readFileSync(arquivoConfig, 'utf8')); return c.tema === 'escuro' && c.unidades === 'nautico'; });
+  console.log('ok  configurações e modo escuro');
   await a.clicar('Abrir projeto…'); await espera(200);
   assert.ok((await a.texto()).includes('Novo projeto'), 'cancelar abrir mantém a tela');
   await a.digitar('[name=nome]', 'Serra: teste?');
@@ -139,7 +152,7 @@ try {
   assert.deepEqual(a.tela.erros, []); console.log('ok  configurações e fechar salvando');
 
   a = await abrirPrograma();
-  await a.contem('Itatiaia'); await a.foto('3-recentes');
+  await a.contem('Itatiaia'); assert.equal(await a.tela.js(`matchMedia('(prefers-color-scheme: dark)').matches`), true, 'o tema continua ao reabrir'); await a.foto('3-recentes');
   await a.tela.js(`document.querySelector('.recente').click()`); await a.contem('Meu topo');
   assert.equal(await a.tela.js(`document.querySelector('.mapas li input[type=checkbox]').checked`), false);
   await a.clicar('← Projetos'); await a.contem('Novo projeto'); console.log('ok  reabrir pelos recentes e voltar');
