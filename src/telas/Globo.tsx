@@ -171,6 +171,20 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
   const acoes = useRef({ marcar, concluir });
   useEffect(() => { acoes.current = { marcar, concluir }; });
 
+  const guardarCamera = useCallback((camera: Projeto['camera']) => {
+    // Ao abrir, o globo avisa que parou na posição já gravada: isso não é uma mudança.
+    const c = atual.current.camera;
+    if (Math.abs(c.lat - camera.lat) < 1e-6 && Math.abs(c.lon - camera.lon) < 1e-6 && Math.abs(c.altura / camera.altura - 1) < 1e-4
+      && Math.abs(c.direcao - camera.direcao) < 0.01 && Math.abs(c.inclinacao - camera.inclinacao) < 0.01) return;
+    atual.current = { ...atual.current, camera };
+    agendar();
+  }, [agendar]);
+  /** O globo só avisa que parou meio segundo depois, ou mais se o relevo ainda ajusta a câmera: ao sair, lê a posição na hora. */
+  const gravarAoSair = useCallback(async () => {
+    if (globo.current) guardarCamera(globo.current.camera());
+    await agora();
+  }, [guardarCamera, agora]);
+
   useEffect(() => {
     const g = new GloboVivo(alvo.current!, inicial.camera, {
       vista: (altura, direcao, lat) => setVista({ altura, direcao, lat }), ponteiro: setPonto,
@@ -178,12 +192,7 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
       camera: (camera) => {
         // Chegou à área do mapa por qualquer caminho: o aviso de que ele está fora da vista perde o sentido.
         setAviso((x) => (x?.mapa && naVista(x.mapa.area, camera) ? null : x));
-        // Ao abrir, o globo avisa que parou na posição já gravada: isso não é uma mudança.
-        const c = atual.current.camera;
-        if (Math.abs(c.lat - camera.lat) < 1e-6 && Math.abs(c.lon - camera.lon) < 1e-6 && Math.abs(c.altura / camera.altura - 1) < 1e-4
-          && Math.abs(c.direcao - camera.direcao) < 0.01 && Math.abs(c.inclinacao - camera.inclinacao) < 0.01) return;
-        atual.current = { ...atual.current, camera };
-        agendar();
+        guardarCamera(camera);
       },
       desenho: (p) => acoes.current.marcar(p), fimDoDesenho: () => acoes.current.concluir(),
       lugar: (id) => {
@@ -194,7 +203,7 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
     });
     globo.current = g;
     return () => { globo.current = null; g.destruir(); };
-  }, [inicial, agendar]);
+  }, [inicial, guardarCamera]);
   useEffect(() => { globo.current?.mapas(mapasNoGlobo); }, [mapasNoGlobo]);
   // O aviso sobre um mapa sai junto com ele.
   useEffect(() => { setAviso((x) => (x?.mapa && !projeto.mapas.some((m) => m.id === x.mapa!.id) ? null : x)); }, [projeto.mapas]);
@@ -203,7 +212,7 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
   useEffect(() => { globo.current?.rascunho(ferramenta ? pontos : null, ferramenta === 'poligono'); }, [ferramenta, pontos]);
   useEffect(() => { globo.current?.fonte(ESCALAS[config.fonte]); }, [config.fonte]);
   useEffect(() => (menu ? globo.current?.aoMoverCamera(() => setMenu(null)) : undefined), [menu]);
-  useEffect(() => api.aoFechar(agora), [agora]);
+  useEffect(() => api.aoFechar(gravarAoSair), [gravarAoSair]);
   useEffect(() => {
     if (!aviso || aviso.fixo) return;
     const t = setTimeout(() => setAviso(null), 8000);
@@ -226,12 +235,19 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
   }, [ferramenta]);
 
   async function sair() {
-    try { await agora(); } catch {
+    try { await gravarAoSair(); } catch {
       if (!confirm('Não foi possível salvar as últimas mudanças. Sair mesmo assim?')) return;
     }
     await api.sair();
     aoSair();
   }
+  useEffect(() => api.aoPedirAbertura(() => void sair()));
+  // Antes de abrir outro projeto ou atualizar, o processo principal pergunta se pode descartar isto.
+  const rascunho = !!editando || (!!ferramenta && ferramenta !== 'medir' && pontos.length > 0);
+  useEffect(() => {
+    void api.avisarRascunho(rascunho);
+    return () => { if (rascunho) void api.avisarRascunho(false); };
+  }, [rascunho]);
   async function foto() {
     try {
       const creditos = mapasNoGlobo.filter((m) => m.visivel && m.alfa > 0 && creditoDe(m)).map(creditoDe);

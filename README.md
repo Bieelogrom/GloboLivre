@@ -34,7 +34,7 @@ de um mapa da web e ele aparece no globo, como nos plugins de mapas do QGIS. Dep
 salvar tudo em um projeto.
 
 > [!NOTE]
-> O projeto está no **começo do desenvolvimento**. Já dá para rodar pelo código, mas ainda não há instalador.
+> O projeto está no **começo do desenvolvimento**. Já dá para rodar pelo código. O instalador para Windows está pronto.
 
 ## Primeira versão
 
@@ -81,7 +81,11 @@ Para ver fotos de satélite, siga o guia de [mapas para importar](docs/mapas.md)
 - [x] Formatos de coordenadas e endereços configuráveis
 - [x] Documentação dentro do programa, pelo menu Ajuda e pela tecla F1, e bloco Novidades na tela inicial
 - [x] Menu do botão direito no globo, tamanho da fonte, atalhos configuráveis, marcar e desmarcar lugares, e abrir e fechar pastas
-- [ ] Instalador
+- [x] Instalador para Windows, testado em um Windows limpo (falta testar a atualização por uma publicação de verdade)
+
+## Instalar no Windows
+
+Baixe `GloboLivre-Instalador-X.Y.Z.exe` em https://github.com/Bieelogrom/GloboLivre/releases/latest e execute. Não é preciso Git, Node.js nem permissão de administrador. O instalador ainda não tem assinatura digital, então o Windows pode pedir confirmação.
 
 ## Rodar pelo código
 
@@ -94,10 +98,17 @@ npm start
 
 No Windows, também dá para abrir com dois cliques em `GloboLivre.cmd`, que instala o que faltar.
 
-Para atualizar, use **Configurações → Procurar atualizações**. Isso exige ter baixado o projeto com `git clone`; mudanças
-suas nunca são sobrescritas.
+Na versão pelo código, para atualizar use **Configurações → Procurar atualizações**. Isso exige ter baixado o projeto com `git clone`; mudanças suas nunca são sobrescritas. Na versão instalada, a atualização vem das publicações no GitHub, com conferência do arquivo baixado.
 
 Para testar: `npm test` (regras do projeto) e `npm run test:tela` (abre o programa e usa as telas).
+
+## Para quem publica
+
+- Gere o instalador com `npm run instalador`. O arquivo sai na pasta `instalador/`.
+- Depois, rode `npm run instalador:conferir`. Ele confere se o pacote não leva caminhos do computador e recusa as opções de depuração. Publique só se terminar com "Pacote conferido.".
+- Nunca publique o pacote de teste, com nome `GloboLivre-TESTE-X.Y.Z.exe`. Ele é gerado com `--para-testes` e aceita depuração remota. Os parâmetros `--versao` e `--espaco-minimo` só valem junto com `--para-testes`.
+- Crie a publicação com a tag `vX.Y.Z`, igual à versão de `package.json`, e envie o `.exe` com o nome `GloboLivre-Instalador-X.Y.Z.exe`, sem mudar o nome.
+- O programa instalado procura essa tag e confere o arquivo pela soma SHA-256 que o GitHub calcula. Por isso, não altere o arquivo depois de publicado.
 
 ## Como contribuir
 

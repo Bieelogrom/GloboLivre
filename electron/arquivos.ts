@@ -1,8 +1,8 @@
-import { existsSync } from 'node:fs';
 import { mkdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { CONFIG_PADRAO, lerConfig } from '../src/comum/config';
 import { gravar, TAMANHO_MAX } from './gravacao';
+import { existeSemTocarNaRede } from './protecoes';
 import { lerProjeto, type Projeto, type Recente } from '../src/comum/projeto';
 
 let fila: Promise<unknown> = Promise.resolve();
@@ -50,7 +50,7 @@ export class Recentes {
         this.lista = d.filter((r) => r && typeof r.caminho === 'string' && typeof r.nome === 'string' && typeof r.aberto === 'number');
     } catch { /* primeira execução ou lista ilegível: começa vazia */ }
   }
-  ver(): Recente[] { return this.lista.map((r) => ({ ...r, existe: existsSync(r.caminho) })); }
+  ver(): Recente[] { return this.lista.map((r) => ({ ...r, existe: existeSemTocarNaRede(r.caminho) })); }
   contem(caminho: string) { return this.lista.some((r) => r.caminho === caminho); }
   async registrar(caminho: string, nome: string) {
     this.lista = [{ caminho, nome, aberto: Date.now() }, ...this.lista.filter((r) => r.caminho !== caminho)].slice(0, 12);

@@ -16,7 +16,7 @@ try {
   assert.equal(await fundo(), 'rgb(255, 243, 220)');
   await a.clicar('Configurações'); await a.contem('Aparência');
   await a.tela.js(`document.querySelector('[name=tema][value=escuro]').click()`); await ate('tema escuro', async () => (await fundo()) === 'rgb(27, 9, 38)');
-  await a.digitar('dialog[open] [name=unidades]', 'nautico'); await espera(300); await a.foto('6-configuracoes'); await a.clicar('Concluir');
+  await a.digitar('dialog[open] [name=unidades]', 'nautico'); await espera(300); await a.foto('6-configuracoes'); await a.clicar('Fechar');
   assert.equal(await a.tela.js(`document.querySelector('main [name=unidades]').value`), 'nautico'); await a.foto('7-inicio-escuro');
   await ate('configuração gravada', () => { const c = JSON.parse(readFileSync(arquivoConfig, 'utf8')); return c.tema === 'escuro' && c.unidades === 'nautico'; });
   console.log('ok  configurações e modo escuro');
@@ -84,8 +84,9 @@ try {
   await buscarPor('-23,55 -46,63'); await ate('voo até coordenadas', () => Math.abs(ler().camera.lon + 46.63) < 0.1); console.log('ok  busca por coordenadas');
   await buscarPor('Pico das Agulhas Negras'); await ate('resposta da busca', () => a.tela.js(`!document.body.innerText.includes('Buscando')`));
   await a.tela.js(`document.querySelector('.resultados button')?.click()`); await ate('voo até o pico', () => Math.abs(ler().camera.lon + 44.66) < 0.1); console.log('ok  busca por nome');
-  await a.tela.js(`document.querySelector('[aria-label=Inclinar]').click()`); await espera(1200);
-  const inc = ler().camera.inclinacao; await espera(1000); assert.notEqual(ler().camera.inclinacao, inc, 'inclinar muda a câmera'); console.log('ok  inclinar');
+  // Espera a câmera parar de verdade antes de guardar a inclinação de referência.
+  let inc; await ate('câmera parada', async () => { const agora = JSON.stringify(ler().camera), igual = agora === inc; inc = agora; await espera(900); return igual; }, 20_000); inc = JSON.parse(inc).inclinacao;
+  await a.tela.js(`document.querySelector('[aria-label=Inclinar]').click()`); await ate('inclinar muda a câmera', () => Math.abs(ler().camera.inclinacao - inc) > 5); console.log('ok  inclinar');
   await a.tela.js(`document.querySelector('[aria-label="Configurações"]').click()`); await a.digitar('dialog[open] input', 'Itatiaia'); await a.digitar('dialog[open] [name=unidades]', 'imperial');
   await a.clicar('Concluir'); await a.contem('mi'); await ate('nome', () => ler().nome === 'Itatiaia');
   await espera(2500); await a.foto('2-globo');
@@ -97,7 +98,15 @@ try {
   await a.contem('Itatiaia'); assert.equal(await a.tela.js(`matchMedia('(prefers-color-scheme: dark)').matches`), true, 'o tema continua ao reabrir'); await a.foto('3-recentes');
   await a.tela.js(`document.querySelector('.recente').click()`); await a.contem('Meu topo');
   assert.equal(await a.tela.js(`document.querySelector('.mapas li input[type=checkbox]').checked`), false);
-  await a.clicar('← Projetos'); await a.contem('Novo projeto'); console.log('ok  reabrir pelos recentes e voltar');
+  // Sai assim que chega, antes de o globo avisar que parou.
+  let maisAlto = 0, anterior = 0;
+  await buscarPor('10 10'); await ate('chegou', async () => {
+    const [, n, u] = (await a.tela.js(`document.querySelector('.globo > footer .direita').textContent`)).match(/([\d.,]+)\s*(\S+)\s*$/);
+    const alt = Number(n.replaceAll('.', '').replace(',', '.')) * (/^(km|mi)/.test(u) ? 1000 : 0.3); maisAlto = Math.max(maisAlto, alt);
+    const parou = alt === anterior && alt < maisAlto / 10; anterior = alt; return parou; // subiu, desceu e parou
+  }, 25_000);
+  await a.clicar('← Projetos'); await a.contem('Novo projeto'); assert.ok(Math.abs(ler().camera.lat - 10) < 1, `sair logo depois de voar guarda a posição (${ler().camera.lat})`); console.log('ok  reabrir pelos recentes e voltar');
+  await ate('lista de recentes', () => a.tela.js(`!!document.querySelector('.recente')`));
   writeFileSync(arquivo, '{estragado'); await a.tela.js(`document.querySelector('.recente').click()`); await a.contem('danificado');
   renameSync(arquivo, arquivo + '.x'); await a.tela.js(`document.querySelector('.recente').click()`); await a.contem('Arquivo não encontrado');
   assert.ok((await a.tela.js(`globolivre.abrir('C:/Windows/win.ini').catch(e=>e.message)`)).includes('recentes'));

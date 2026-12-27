@@ -13,6 +13,13 @@ contextBridge.exposeInMainWorld('globolivre', {
   mudarConfig: (p: unknown) => ipcRenderer.invoke('mudarConfig', p),
   procurarAtualizacao: () => ipcRenderer.invoke('procurarAtualizacao'),
   aplicarAtualizacao: () => ipcRenderer.invoke('aplicarAtualizacao'),
+  abrirPendente: () => ipcRenderer.invoke('abrirPendente'),
+  aoPedirAbertura: (f: () => void) => {
+    const ouvir = () => f();
+    ipcRenderer.on('pedidoAbrir', ouvir);
+    return () => { ipcRenderer.removeListener('pedidoAbrir', ouvir); };
+  },
+  avisarRascunho: (tem: boolean) => ipcRenderer.invoke('rascunho', tem),
   sair: () => ipcRenderer.invoke('sair'),
   permitirLocais: () => ipcRenderer.invoke('permitirLocais'),
   barrados: () => ipcRenderer.invoke('barrados'),

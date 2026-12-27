@@ -295,6 +295,8 @@ export class Porteiro {
     // Sem projeto aberto, nada vai à rede local.
     if (anterior === null && ehLocal(u.hostname)) return s ? aceitar() : false;
     const alcance = await this.esperar(url, u.hostname);
+    // Público uma vez, deixa de ser "digitado agora", mesmo que nenhuma gravação tenha conseguido conferir o nome.
+    if (alcance === 'publico' && anterior === null && digitado) s.vistos.add(url);
     if (alcance === 'publico' || alcance === 'proxy') return true;
     if (alcance === null) return false;
     if (alcance === 'demorou' || alcance === 'falhou') return 'sem-resposta';

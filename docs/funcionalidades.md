@@ -215,7 +215,7 @@ Um formato só conta como pronto depois de testado com um arquivo real, conferin
 | 12.7 | Baixar uma área para uso offline, se a fonte permitir | P2 |
 | 12.8 | Extensões (plugins) | P3 |
 | 12.9 | Desfazer e refazer | P1 |
-| 12.10 | Instalador para Windows, para usar o programa sem Node.js nem Git | P1 |
+| 12.10 | Instalador para Windows, para usar o programa sem Node.js nem Git (pronto e testado em um Windows limpo; falta testar a atualização por uma publicação de verdade) | P1 |
 | 12.11 | Perguntar antes de acessar endereços da rede local que venham em um projeto recebido | P1 |
 | 12.12 | Avisar ao exportar ou compartilhar endereços que contenham senha ou chave de acesso | P1 |
 

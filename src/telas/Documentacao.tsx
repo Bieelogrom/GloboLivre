@@ -31,6 +31,7 @@ export function Documentacao({ aoFechar }: { aoFechar(): void }) {
   const [termo, setTermo] = useState('');
   const [achados, setAchados] = useState<Achado[]>([]);
   const [atual, setAtual] = useState(0);
+  const parada = useRef(-1);
   useEffect(() => { janela.current?.showModal(); campo.current?.focus(); return () => { CSS.highlights.delete('busca'); }; }, []);
 
   const desmarcar = () => { CSS.highlights.delete('busca'); marcado.current?.classList.remove('achado'); marcado.current = null; };
@@ -46,6 +47,7 @@ export function Documentacao({ aoFechar }: { aoFechar(): void }) {
     mostrar(h);
     h.focus({ preventScroll: true });
     const i = secoes.findIndex((s) => h.closest('section')?.dataset.secao === s.titulo);
+    parada.current = texto.current!.scrollTop;
     if (i >= 0) setAtual(i);
   }
   const titulos = new Set(secoes.flatMap((s) => [s.titulo, ...s.blocos.flatMap((b) => (b.tipo === 'titulo' ? [textoDe(b.texto)] : []))]).map(simplificar));
@@ -74,7 +76,10 @@ export function Documentacao({ aoFechar }: { aoFechar(): void }) {
   }
   /** O índice acompanha a leitura: vale a última seção que já passou do alto. */
   function rolou() {
-    const area = texto.current!, limite = area.getBoundingClientRect().top + area.clientHeight / 4;
+    const area = texto.current!;
+    if (area.scrollTop === parada.current) return; // foi o clique no índice: as últimas seções podem caber juntas na tela
+    parada.current = -1;
+    const limite = area.getBoundingClientRect().top + area.clientHeight / 4;
     const partes = [...area.querySelectorAll<HTMLElement>('section.parte')];
     const fim = area.scrollTop + area.clientHeight >= area.scrollHeight - 2;
     setAtual(fim ? partes.length - 1 : Math.max(0, partes.findLastIndex((p) => p.getBoundingClientRect().top <= limite)));
@@ -82,7 +87,7 @@ export function Documentacao({ aoFechar }: { aoFechar(): void }) {
   const fechar = () => janela.current?.close(); // fechar pela janela devolve o foco a quem a abriu
 
   return (
-    <dialog ref={janela} className="documentacao" aria-label="Documentação" onClose={aoFechar}
+    <dialog ref={janela} className="janela-dupla documentacao" aria-label="Documentação" onClose={aoFechar}
       // Em um campo de busca, o primeiro Esc só limparia o texto: aqui ele fecha a janela.
       onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); fechar(); } }}>
       <header>

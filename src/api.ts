@@ -15,6 +15,11 @@ export interface Api {
   /** `caminho` é o do projeto que se quer gravar: se outro estiver aberto, a gravação é recusada. */
   salvar(projeto: Projeto, caminho: string): Promise<void>;
   sair(): Promise<void>;
+  /** Abre o projeto pedido por dois cliques no arquivo, se houver um esperando. */
+  abrirPendente(): Promise<Aberto | null>;
+  aoPedirAbertura(f: () => void): () => void;
+  /** Há ficha de lugar ou desenho não guardado: o processo principal pergunta antes de descartar. */
+  avisarRascunho(tem: boolean): Promise<void>;
   /** Guarda a permissão para os endereços que vieram em `Aberto.locais`. */
   permitirLocais(): Promise<void>;
   config(): Promise<Config>;

@@ -1,11 +1,11 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, session, shell, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { EXTENSAO, lerProjeto, type Aberto } from '../src/comum/projeto';
-import type { Tema } from '../src/comum/config';
+import type { Atualizacao, Tema } from '../src/comum/config';
 import { enderecosLocais } from '../src/comum/enderecos';
 import { carregarProjeto, Configuracao, esperarGravacoes, gravarProjeto, Recentes } from './arquivos';
 import { Confianca } from './confianca';
@@ -13,10 +13,17 @@ import { lerIrmaos } from './irmaos';
 import { ORIGEM, origemPermitida } from './origem';
 import { Porteiro, Resolvedor } from './porteiro';
 import { aplicar, verificar } from './atualizacao';
+import { Agendada, ArquivoAlterado, baixarInstalador, consultar, PUBLICACOES, semEspaco, umaPorVez, type Buscar } from './publicacao';
+import { ehDeRede, OPCOES_PROIBIDAS } from './protecoes';
 import { baixar, MAX_DADOS } from './rede';
 
 const raiz = app.getAppPath();
 const FILTROS = [{ name: 'Projeto do GloboLivre', extensions: [EXTENSAO] }];
+
+// O programa instalado não aceita opções que o abrem a controle de fora ou desligam proteções. A versão pelo
+// código aceita (os testes usam). "paraTestes" só existe no pacote de teste, gerado à parte (criar.mjs).
+const paraTestes = (require(path.join(raiz, 'package.json')) as { paraTestes?: boolean }).paraTestes === true;
+if (app.isPackaged && !paraTestes && OPCOES_PROIBIDAS.some((o) => app.commandLine.hasSwitch(o))) process.exit(1);
 
 // Os servidores de mapas pedem que o programa se identifique.
 app.userAgentFallback = app.commandLine.getSwitchValue('user-agent') || `GloboLivre/${app.getVersion()}`;
@@ -32,6 +39,22 @@ let config: Configuracao;
 let confianca: Confianca;
 /** Endereços locais do projeto aberto que a pessoa ainda não permitiu: sem resposta ou recusados. */
 let retidos = new Set<string>();
+/** Projeto pedido por dois cliques, esperando a tela ficar livre para abrir. */
+let pendente: { caminho: string; confirmado: boolean } | null = null;
+/** A tela tem uma ficha de lugar ou um desenho ainda não guardado. */
+let temRascunho = false;
+/** O instalador baixado, à espera de a janela fechar; e quem espera saber no que deu. */
+const agendada = new Agendada();
+let aoTerminar: ((erro?: string) => void) | null = null;
+
+async function confirmar(message: string, detail: string, continuar: string): Promise<boolean> {
+  const r = await dialog.showMessageBox(janela!, { type: 'warning', message, detail, buttons: ['Cancelar', continuar], defaultId: 0, cancelId: 0 });
+  return r.response === 1;
+}
+const podeDescartar = async (acao: string) => !temRascunho
+  || confirmar(`${acao} descarta o que você está editando.`, 'A ficha do lugar ou o desenho que está aberto ainda não foi guardado.', 'Descartar e continuar');
+const podeAbrirDaRede = async (caminho: string) => !ehDeRede(caminho)
+  || confirmar('Este projeto está em um servidor de rede.', `${caminho}\n\nAo abrir, o Windows se conecta a esse servidor e pode informar a ele o seu nome de usuário. Abra só se você conhece o servidor.`, 'Abrir');
 
 const porteiro = new Porteiro(
   new Resolvedor(async (nome) => (await session.defaultSession.resolveHost(nome.replace(/^\[|\]$/g, ''))).endpoints.map((e) => e.address)),
@@ -80,10 +103,67 @@ function reabrirAtualizado() {
   app.quit();
 }
 
+// A versão instalada não tem Git: ela se atualiza pelas publicações do projeto (publicacao.ts).
+const buscar: Buscar = (url, o) => net.fetch(url, { ...o, credentials: 'omit', cache: 'no-store' });
+const pastaDeAtualizacao = () => path.join(app.getPath('userData'), 'atualizacao');
+
+async function verificarPublicacao(): Promise<Atualizacao> {
+  const p = await consultar(buscar, PUBLICACOES, app.getVersion());
+  return {
+    situacao: p.nova ? 'disponivel' : 'em-dia', versao: app.getVersion(), novidades: p.novidades,
+    impedimento: p.nova && !p.instalador ? `A versão ${p.nova} saiu sem um instalador que possa ser conferido. Baixe pela página do projeto.` : null,
+  };
+}
+
+const instalarPublicacao = umaPorVez(async () => {
+  const { instalador } = await consultar(buscar, PUBLICACOES, app.getVersion());
+  if (!instalador) throw new Error('Não há atualização para baixar.');
+  const falta = await semEspaco([app.getPath('temp'), app.getPath('userData'), path.dirname(process.execPath)]);
+  if (falta) throw new Error(falta);
+  await rm(pastaDeAtualizacao(), { recursive: true, force: true });
+  await mkdir(pastaDeAtualizacao(), { recursive: true });
+  const exe = path.join(pastaDeAtualizacao(), instalador.nome);
+  try { await baixarInstalador(buscar, instalador, exe); }
+  catch (e) { await rm(exe, { force: true }); throw e; }
+  // O instalador só começa depois que o projeto foi salvo: quem o executa é o fechamento da janela.
+  agendada.agendar(exe, instalador);
+  const erro = await new Promise<string | undefined>((r) => { aoTerminar = r; janela?.close(); });
+  if (erro) throw new Error(erro);
+});
+
+/** O arquivo .globolivre que veio na linha de comando (dois cliques). */
+function arquivoPedido(argv: string[], pasta: string): string | null {
+  const a = argv.slice(1).find((x) => !x.startsWith('-') && x.toLowerCase().endsWith(`.${EXTENSAO}`));
+  return a ? path.resolve(pasta, a) : null;
+}
+
+async function lerArquivo(caminho: string) {
+  if (!existsSync(caminho)) throw new Error('O arquivo não foi encontrado. Ele pode ter sido movido ou apagado.');
+  return carregarProjeto(caminho);
+}
+
+const avisarFalhaAoAbrir = (e: unknown) => dialog.showMessageBox(janela!, {
+  type: 'error', message: 'Não foi possível abrir o projeto.', detail: e instanceof Error ? e.message : String(e),
+});
+
+let decidindo = false;
+/** Com o programa já aberto: confirma e confere o arquivo antes de mexer no que está na tela. */
+async function pedirAbertura(caminho: string) {
+  if (caminho === caminhoAtual || decidindo) return;
+  decidindo = true;
+  try {
+    if (!(await podeAbrirDaRede(caminho))) return;
+    try { await lerArquivo(caminho); } catch (e) { await avisarFalhaAoAbrir(e); return; }
+    if (!(await podeDescartar('Abrir outro projeto'))) return;
+    pendente = { caminho, confirmado: true };
+    janela?.webContents.send('pedidoAbrir');
+  } finally { decidindo = false; }
+}
+
 function arquivoLocal(url: string): string | null {
   const p = decodeURIComponent(new URL(url).pathname);
   const [base, rel] = p.startsWith('/cesium/')
-    ? [path.join(raiz, 'node_modules/cesium/Build/Cesium'), p.slice(8)]
+    ? [path.join(raiz, app.isPackaged ? 'cesium' : 'node_modules/cesium/Build/Cesium'), p.slice(8)]
     : [path.join(raiz, 'dist'), p === '/' ? 'index.html' : p.slice(1)];
   const alvo = path.resolve(base, rel);
   return alvo.startsWith(base + path.sep) && existsSync(alvo) ? alvo : null;
@@ -133,16 +213,25 @@ function registrarCanais() {
       if (r.canceled || !r.filePaths[0]) return null;
       caminho = r.filePaths[0];
     } else if (!recentes.contem(caminho)) throw new Error('Este projeto não está na lista de recentes.');
-    if (!existsSync(caminho)) throw new Error('O arquivo não foi encontrado. Ele pode ter sido movido ou apagado.');
-    const projeto = await carregarProjeto(caminho);
-    return assumir(caminho, projeto);
+    else if (!(await podeAbrirDaRede(caminho))) return null;
+    return assumir(caminho, await lerArquivo(caminho));
+  });
+  atender('abrirPendente', async () => {
+    const pedido = pendente;
+    pendente = null;
+    if (!pedido) return null;
+    const { caminho, confirmado } = pedido;
+    if (!confirmado && !(await podeAbrirDaRede(caminho))) return null;
+    try { return await assumir(caminho, await lerArquivo(caminho)); }
+    catch (e) { await avisarFalhaAoAbrir(e); return null; }
   });
   atender('salvar', async (dados: unknown, pedido: unknown) => {
     const caminho = caminhoAtual;
     if (!caminho) throw new Error('Nenhum projeto aberto.');
     // Um salvamento atrasado de um projeto não pode cair por cima de outro, aberto depois.
     if (pedido !== caminho) throw new Error('Este projeto não está mais aberto; nada foi salvo.');
-    const p = await gravarProjeto(caminho, dados);
+    // Se não der para salvar, a pessoa pode decidir ficar: o pedido de abrir outro projeto é esquecido.
+    const p = await gravarProjeto(caminho, dados).catch((e) => { pendente = null; throw e; });
     // O que a própria pessoa acrescentou fica permitido; o que veio no projeto continua dependendo da resposta dela.
     const locais = enderecosLocais(p);
     await confianca.permitir(caminho, await porteiro.salvou(caminho, enderecos(p), locais)).catch(console.error);
@@ -187,8 +276,13 @@ function registrarCanais() {
   });
   atender('config', () => config.atual);
   atender('mudarConfig', async (p: unknown) => { const t = config.mudar(p); aplicarTema(); await t; });
-  atender('procurarAtualizacao', () => verificar(raiz));
-  atender('aplicarAtualizacao', async () => { await aplicar(raiz); setTimeout(reabrirAtualizado, 300); });
+  atender('procurarAtualizacao', () => app.isPackaged ? verificarPublicacao() : verificar(raiz));
+  const atualizarPeloGit = umaPorVez(async () => {
+    if (!(await podeDescartar('Atualizar agora'))) throw new Error('Atualização cancelada. Nada foi baixado.');
+    await aplicar(raiz); setTimeout(reabrirAtualizado, 300);
+  });
+  atender('aplicarAtualizacao', () => app.isPackaged ? instalarPublicacao() : atualizarPeloGit());
+  atender('rascunho', (v: unknown) => { temRascunho = v === true; });
   atender('permitirLocais', async () => {
     if (!caminhoAtual) throw new Error('Nenhum projeto aberto.');
     await confianca.permitir(caminhoAtual, [...retidos]);
@@ -203,8 +297,31 @@ function registrarCanais() {
 function cuidarDoFechamento(j: BrowserWindow) {
   let liberado = false;
   let pedindo = false;
+  /** A janela fica: a atualização agendada, se havia, é cancelada. */
+  const ficar = (motivo: string) => {
+    agendada.cancelar();
+    pedindo = false;
+    aoTerminar?.(motivo);
+    aoTerminar = null;
+  };
   const liberar = async () => {
     await esperarGravacoes();
+    if (agendada.existe) {
+      if (!(await podeDescartar('Atualizar agora'))) { ficar('Atualização cancelada. Nada foi instalado.'); return; }
+      try { await agendada.executar(); }
+      catch (e) {
+        await dialog.showMessageBox(j, {
+          type: 'error', message: 'A atualização não foi instalada.',
+          detail: e instanceof ArquivoAlterado ? e.message
+            : 'O Windows ou o antivírus pode ter bloqueado o instalador, que não tem assinatura digital. Você continua com a versão atual.\n\n'
+              + 'Veja no antivírus se o arquivo foi bloqueado, ou baixe o instalador na página do projeto no GitHub.\n\n'
+              + `Detalhe: ${e instanceof Error ? e.message : String(e)}`,
+        });
+        ficar('A atualização não foi instalada.');
+        return;
+      }
+      aoTerminar?.();
+    }
     liberado = true;
     j.close();
   };
@@ -225,7 +342,7 @@ function cuidarDoFechamento(j: BrowserWindow) {
           type: 'warning', message: 'Não foi possível salvar o projeto.', detail: 'As últimas mudanças serão perdidas se você fechar agora.',
           buttons: ['Voltar', 'Fechar sem salvar'], defaultId: 0, cancelId: 0,
         });
-        if (r.response === 0) { pedindo = false; return; }
+        if (r.response === 0) { ficar('Atualização cancelada. Nada foi instalado.'); return; }
       }
       await liberar();
     };
@@ -241,6 +358,7 @@ function cuidarDaQueda(j: BrowserWindow) {
   j.webContents.on('render-process-gone', async (_e, detalhes) => {
     if (detalhes.reason === 'clean-exit' || j.isDestroyed()) return;
     caminhoAtual = null;
+    temRascunho = false;
     porteiro.fechar();
     j.setTitle('GloboLivre');
     await dialog.showMessageBox(j, {
@@ -255,7 +373,7 @@ function criarJanela() {
   const j = new BrowserWindow({
     width: 1280, height: 800, minWidth: 940, minHeight: 620, show: false,
     title: 'GloboLivre', backgroundColor: '#2B0F3A', icon: path.join(raiz, 'src/ativos/icone.png'),
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, devTools: !app.isPackaged },
   });
   janela = j;
   j.on('page-title-updated', (e) => e.preventDefault());
@@ -273,7 +391,14 @@ function criarJanela() {
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance', () => { if (janela?.isMinimized()) janela.restore(); janela?.focus(); });
+  app.on('second-instance', (_e, argv, pasta) => {
+    if (janela?.isMinimized()) janela.restore();
+    janela?.focus();
+    const caminho = arquivoPedido(argv, pasta);
+    if (caminho && janela) void pedirAbertura(caminho);
+  });
+  const inicial = arquivoPedido(process.argv, process.cwd());
+  if (inicial) pendente = { caminho: inicial, confirmado: false };
   app.on('window-all-closed', () => app.quit());
   void app.whenReady().then(async () => {
     if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
@@ -282,6 +407,10 @@ else {
     confianca = new Confianca(path.join(app.getPath('userData'), 'confianca.json'));
     await Promise.all([recentes.carregar(), config.carregar()]);
     aplicarTema();
+    if (app.isPackaged) {
+      app.setAppUserModelId('io.github.bieelogrom.globolivre'); // o mesmo do atalho criado pelo instalador
+      void rm(pastaDeAtualizacao(), { recursive: true, force: true }).catch(() => {}); // sobra da última atualização
+    }
     session.defaultSession.setPermissionRequestHandler((_w, _p, responder) => responder(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
     // Programas de computador não devem enviar Referer ao OpenStreetMap.

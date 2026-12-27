@@ -4,7 +4,13 @@ O GloboLivre é um globo 3D para o computador. Você escolhe os mapas que cobrem
 
 ## Primeiros passos
 
-O GloboLivre roda a partir do código do projeto. Ainda não há instalador. Para abrir, você precisa do Node.js, na versão 22.18 ou mais nova. No Windows, dê dois cliques em `GloboLivre.cmd`, dentro da pasta do programa. Ele instala o que faltar e abre o programa.
+No Windows, há duas formas de usar o GloboLivre.
+
+**Instalador.** O arquivo `GloboLivre-Instalador-X.Y.Z.exe` está na página de versões do projeto: https://github.com/Bieelogrom/GloboLivre/releases/latest . Ele não precisa de Git, de Node.js nem de permissão de administrador. Instala só para o seu usuário, cria o atalho no menu Iniciar e, se você marcar a opção, um atalho na área de trabalho.
+
+O Windows pode mostrar um aviso de editor desconhecido, porque o instalador ainda não tem assinatura digital. Isso aparece na tela como um aviso do Windows. Clique em **Mais informações** e depois em **Executar assim mesmo**. Faça isso só com o arquivo baixado da página oficial do projeto, que é o endereço acima. Se o Controle Inteligente de Aplicativos do Windows estiver ligado, ele pode bloquear o programa mesmo assim.
+
+**Código do projeto.** Para rodar pelo código, você precisa do Node.js, na versão 22.18 ou mais nova. Dê dois cliques em `GloboLivre.cmd`, dentro da pasta do programa. Ele instala o que faltar e abre o programa.
 
 Ao abrir o programa, aparece a **tela inicial**. Ela tem a lista de **Recentes**, o botão **Abrir projeto…** para escolher um arquivo, o formulário **Novo projeto** e, na lateral, os botões **Documentação** e **Configurações**. Acima do formulário aparece o bloco **Novidades**, com as mudanças da versão mais recente.
 
@@ -17,6 +23,21 @@ Um projeto aberto mostra estas partes:
 - **Barra de ferramentas**, sobre o globo: mostrar ou ocultar o painel, Marcador, Caminho, Polígono, Medir, Salvar imagem e o ícone de engrenagem, que abre as configurações do projeto.
 - **Controles**, no canto do globo: bússola, 3D, + e −.
 - **Barra de baixo**: coordenadas do ponto sob o mouse, elevação, avisos e altitude da câmera.
+
+## Instalar, guardar e desinstalar
+
+Na versão instalada, o programa fica na pasta do seu usuário. Não é preciso permissão de administrador para instalar nem para atualizar.
+
+Onde ficam as coisas:
+
+- **Projetos**: no lugar que você escolheu ao salvar. A janela sugere a pasta Documentos. Os projetos não ficam dentro da pasta do programa.
+- **Configurações, lista de recentes e permissões da rede local**: na pasta de dados do programa, que normalmente é `AppData\Roaming\GloboLivre`.
+
+Para desinstalar, abra **Aplicativos** nas configurações do Windows e escolha o GloboLivre. O desinstalador remove o programa, o atalho da área de trabalho e a associação dos arquivos `.globolivre`. Ele mantém as configurações, a lista de recentes, as permissões da rede local e os seus projetos. Também apaga a cópia do instalador guardada para atualizações. Em uma atualização, o atalho da área de trabalho que você criou fica como está.
+
+A versão instalada e a versão pelo código abrem os mesmos arquivos `.globolivre`. Um projeto salvo em uma delas abre na outra.
+
+Na versão instalada, dois cliques em um arquivo `.globolivre` abrem o projeto no GloboLivre.
 
 ## Projetos
 
@@ -34,7 +55,9 @@ Um serviço WMS não serve como mapa base na criação. Crie o projeto com outro
 
 ### Abrir um projeto
 
-Clique em **Abrir projeto…** e escolha um arquivo `.globolivre`. Você também pode clicar em um item da lista **Recentes**, que guarda até 12 projetos.
+Clique em **Abrir projeto…** e escolha um arquivo `.globolivre`. Um projeto em servidor de rede, com um endereço como `\\servidor\pasta`, só é aberto depois de uma pergunta: o Windows pode informar o seu nome de usuário ao servidor. A lista de **Recentes** não consulta esses servidores sozinha. Unidades com letra, como `Z:`, e a janela **Abrir** não passam por essa pergunta.
+
+Se houver uma ficha de lugar ou um desenho ainda não guardado, abrir outro projeto ou atualizar pede confirmação antes de descartar essas mudanças. Você também pode clicar em um item da lista **Recentes**, que guarda até 12 projetos.
 
 Se o arquivo foi movido ou apagado, o item aparece como **Arquivo não encontrado**. O botão **×** tira o projeto da lista, mas não apaga o arquivo.
 
@@ -42,7 +65,7 @@ Se o arquivo foi movido ou apagado, o item aparece como **Arquivo não encontrad
 
 Cada mudança é gravada sozinha, logo depois de feita. O aviso **Salvo** mostra o estado: **Salvando…** enquanto grava e **Não foi possível salvar** quando algo falha. Nesse caso, clique em **Tentar de novo**. Para gravar na hora, use **Ctrl+S**.
 
-Ao voltar à tela inicial, o programa grava antes de sair. Se não conseguir, avisa e pergunta se você quer sair mesmo assim.
+Ao voltar à tela inicial, o programa grava antes de sair. Se você sair logo depois de mover o globo, a posição da vista também é guardada. Se não conseguir, avisa e pergunta se você quer sair mesmo assim.
 
 Um projeto pode ter até 200 MB. Acima disso, o programa não grava e avisa. O arquivo anterior continua como estava.
 
@@ -310,7 +333,7 @@ Os dados ligados entram como links para o endereço deles. Se algum desses ender
 
 ## Configurações
 
-Abra as configurações pela tela inicial, no botão **Configurações**, ou dentro de um projeto, em **Ferramentas > Configurações do programa…**. As configurações valem para todos os projetos. As seções aparecem nesta ordem:
+Abra as configurações pela tela inicial, no botão **Configurações**, ou dentro de um projeto, em **Ferramentas > Configurações do programa…**. As configurações valem para todos os projetos. A janela tem o mesmo formato da Documentação: o índice das seções fica à esquerda, o texto à direita, e o botão **Fechar** fica no alto. As mudanças valem na hora, por isso a janela não tem botão **Concluir**. As seções aparecem nesta ordem:
 
 - **Aparência**: Igual ao sistema, Claro ou Escuro. Logo abaixo, **Tamanho da fonte**: Pequena, Normal, Grande ou Muito grande. O tamanho vale para todas as telas, inclusive as janelas, e fica salvo.
 - **Formatos**: como coordenadas e endereços são copiados e mostrados. Veja **Formatos**.
@@ -429,7 +452,7 @@ O projeto fica no lugar do computador que você escolheu. O programa não envia 
 - **Busca por nome**: o texto digitado vai para o Nominatim, um serviço de busca de nomes e endereços do OpenStreetMap. Só as coordenadas em um dos formatos aceitos, listados em **Buscar**, não saem do computador. Qualquer outro texto é tratado como nome e sai.
 - **Copiar endereço**, no menu do botão direito: as coordenadas do ponto vão para o Nominatim, do OpenStreetMap, só quando você escolhe essa opção.
 - **Frase da tela inicial**: o programa pede uma página do Wikiquote (pt.wikiquote.org), no máximo uma vez por semana para cada autor. Para desligar, use a opção **Mostrar uma frase ao abrir**, nas configurações.
-- **Atualizações**: o programa consulta o repositório de onde a pasta do programa foi baixada, ao abrir, se a opção estiver ligada, ou quando você pede.
+- **Atualizações**: na versão pelo código, o programa consulta o repositório de onde a pasta foi baixada. Na versão instalada, ao abrir (se a opção estiver ligada), o programa só consulta `api.github.com` para ver se há versão nova. O instalador de `github.com` é baixado apenas quando você clica em **Baixar e reiniciar**.
 - **Dados ligados e links de KML**: o programa acessa os endereços que você informou e os links que vêm dentro dos arquivos.
 - **Menu Ajuda**: os itens do navegador (guia de mapas, página do projeto e relatar um problema) abrem páginas no navegador, e só quando você clica. A Documentação abre dentro do programa, sem internet.
 
@@ -473,9 +496,13 @@ Configurações, lista de recentes e permissões da rede local ficam na pasta de
 
 Em **Configurações > Atualizações**, clique em **Procurar atualizações**. Se houver uma versão nova, aparece a lista do que mudou. O botão **Baixar e reiniciar** atualiza o programa e o abre de novo.
 
-Esse jeito de atualizar funciona para cópias baixadas pelo Git. Se a pasta do programa veio de um arquivo ZIP, o programa avisa que não dá para atualizar por ali.
+Na versão pelo código, esse jeito de atualizar funciona para cópias baixadas pelo Git. Se a pasta do programa veio de um arquivo ZIP, o programa avisa que não dá para atualizar por ali.
 
-O programa só avança para a versão nova. Ele não apaga nem mistura o que você mudou no código. Se houver mudanças suas que ainda não foram gravadas no Git, ele pede para guardá-las antes de atualizar.
+Na versão instalada, a atualização é feita pelo próprio programa. Se houver versão nova, o botão **Baixar e reiniciar** baixa o instalador de `github.com`, confere o tamanho e a soma SHA-256 publicada pelo GitHub, e só então instala. O programa fecha, instala e abre de novo. Se alguma conferência falhar, nada é instalado. Antes de baixar, o programa pede cerca de 1,2 GB livre no disco, e confere o arquivo de novo antes de executá-lo. Se o Windows ou o antivírus bloquear o instalador, o programa avisa e a versão atual continua. **Voltar** cancela a atualização.
+
+Essa conferência garante que o arquivo é o que foi publicado. Ela não protege contra alguém que invada a conta do projeto no GitHub e publique um arquivo falso com a soma certa.
+
+Na versão pelo código, o programa só avança para a versão nova. Ele não apaga nem mistura o que você mudou no código. Se houver mudanças suas que ainda não foram gravadas no Git, ele pede para guardá-las antes de atualizar.
 
 Se a opção **Procurar ao abrir o programa** estiver ligada, o programa faz essa consulta sozinho ao abrir. Para desligar, desmarque a opção.
 

@@ -1,13 +1,22 @@
 # Novidades do GloboLivre
 
-## 0.2.1 - em preparação
+## 0.2.1 - 2026-12-27
 
 ### Novo
 
 - Quando um mapa tenta acessar um aparelho da sua rede, o programa para e pergunta antes. O padrão é bloquear.
+- Instalador para Windows, sem administrador: instala só para o seu usuário, com atalho no menu Iniciar e, se quiser, na área de trabalho.
+- Na versão instalada, o programa avisa quando há versão nova. Com **Baixar e reiniciar**, ele baixa, confere o arquivo e instala.
+- Dois cliques em um arquivo `.globolivre` abrem o projeto no GloboLivre.
+- Configurações com o índice à esquerda, como na Documentação. As mudanças valem na hora.
 
 ### Melhorado
 
+- A atualização da versão instalada pede cerca de 1,2 GB livre antes de baixar e confere o arquivo de novo antes de instalar. Se o Windows ou o antivírus bloquear o instalador, o programa avisa e a versão atual continua.
+- Um projeto em servidor de rede pede confirmação antes de abrir, porque o Windows pode informar o seu nome de usuário ao servidor.
+- Com uma ficha de lugar ou um desenho aberto, abrir outro projeto ou atualizar pede confirmação antes de descartar o que está em edição.
+- A posição do globo é guardada mesmo quando você sai logo depois de movê-lo.
+- Desinstalar o programa também apaga a cópia do instalador guardada para atualizações.
 - A tela inicial mostra as miniaturas dos mapas prontos sem baixar nada de servidores de mapa.
 - Altura de prédio: maior que zero e até 1000 metros (3280,84 pés). Um valor fora disso é recusado na ficha.
 

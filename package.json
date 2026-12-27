@@ -1,7 +1,7 @@
 {
   "name": "globolivre",
   "productName": "GloboLivre",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Globo 3D livre em que você escolhe os mapas",
   "license": "GPL-3.0-or-later",
@@ -11,7 +11,9 @@
     "postinstall": "node node_modules/electron/install.js",
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.electron.json && vite build",
     "start": "npm run build && electron .",
-    "test": "node --test teste/unidade.test.ts teste/dados.test.ts teste/vetores.test.ts teste/robustez.test.ts teste/protecao.test.ts teste/endereco.test.ts teste/etapa-a.test.ts teste/arvore.test.ts teste/wms.test.ts teste/markdown.test.ts teste/porteiro.test.ts",
+    "instalador": "node ferramentas/instalador/criar.mjs",
+    "instalador:conferir": "node --no-warnings ferramentas/instalador/conferir.mjs",
+    "test": "node --test teste/unidade.test.ts teste/dados.test.ts teste/vetores.test.ts teste/robustez.test.ts teste/protecao.test.ts teste/endereco.test.ts teste/etapa-a.test.ts teste/arvore.test.ts teste/wms.test.ts teste/markdown.test.ts teste/porteiro.test.ts teste/publicacao.test.ts",
     "test:tela": "npm run build && node teste/tela.mjs && node teste/tela-dados.mjs && node teste/tela-formatos.mjs && node teste/tela-menus.mjs && node teste/tela-wms.mjs && node teste/tela-ajuda.mjs"
   },
   "dependencies": {
@@ -30,6 +32,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/sql.js": "^1.16.1",
     "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   }

@@ -280,3 +280,39 @@ test('a conferência de um nome vale por pouco tempo', async () => {
   assert.equal(await r.alcance('x.teste'), 'local');
   assert.equal(consultas, 2);
 });
+
+test('dado ligado com DNS lento nas gravações conta como visto no primeiro download público', async () => {
+  let ip = '93.184.216.34', agora = 0, lento = false;
+  const perguntas: string[] = [];
+  const porteiro = new Porteiro(new Resolvedor(async () => {
+    if (lento) await pausa(60); // mais que o prazo curto da gravação, menos que o do pedido
+    return [ip];
+  }, () => agora, { total: 500, cedo: 20, novas: [] }), {
+    lembrado: async () => false, lembrar: async () => {}, temProxy: async () => false,
+    perguntar: async (d) => { perguntas.push(d); return false; },
+  }, 0);
+  await porteiro.abrir('a', [], [], nada);
+  const url = 'http://muda.teste/a.kml';
+  lento = true;
+  const primeiro = porteiro.conferirDownload(url, null);
+  assert.deepEqual(await porteiro.salvou('a', [url], []), []); // a gravação não espera o DNS
+  assert.equal(await primeiro, true);
+
+  ip = '10.0.0.1'; agora = VALIDADE + 1; lento = false; // o nome passa a apontar para a rede local
+  assert.equal(await porteiro.conferirDownload(url, null), false);
+  assert.deepEqual(await porteiro.salvou('a', [url], []), []);
+  assert.equal(await porteiro.conferirDownload(url, null), false);
+  assert.deepEqual(perguntas, ['muda.teste:80']); // uma vez
+  assert.deepEqual(porteiro.barradas(), [url]);
+
+  // Local desde que foi digitado, mesmo com DNS lento: continua sem pergunta.
+  lento = true;
+  const interno = 'http://casa.teste/a.kml';
+  const digitado = porteiro.conferirDownload(interno, null);
+  await porteiro.salvou('a', [url, interno], []);
+  assert.equal(await digitado, true);
+  lento = false;
+  assert.deepEqual(await porteiro.salvou('a', [url, interno], []), [interno]);
+  assert.equal(await porteiro.conferirDownload(interno, null), true);
+  assert.equal(perguntas.length, 1);
+});

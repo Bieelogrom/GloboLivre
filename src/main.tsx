@@ -1,4 +1,4 @@
-import { lazy, Suspense, useLayoutEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api } from './api';
 import { CONFIG_PADRAO, ESCALAS, type Config } from './comum/config';
@@ -20,6 +20,14 @@ function App({ inicial }: { inicial: Config }) {
   const configurar = () => setConfigurando(true);
   definirSeparador(config.separador); // antes das telas serem desenhadas
   const perguntar = !!aberto?.locais?.length && !aberto.bloqueados;
+  // Dois cliques em um .globolivre: abre quando a tela estiver livre. Com o globo aberto, ele salva e sai antes.
+  const livre = !aberto;
+  useEffect(() => {
+    if (!livre && !perguntar) return;
+    const abrir = () => void api.abrirPendente().then((a) => { if (a) setAberto(a); }).catch(console.error);
+    if (livre) abrir();
+    return api.aoPedirAbertura(livre ? abrir : () => void api.sair().finally(() => setAberto(null)));
+  }, [livre, perguntar]);
   useLayoutEffect(() => { document.documentElement.style.setProperty('--f', String(ESCALAS[config.fonte])); }, [config.fonte]);
   // Com um projeto aberto, quem cuida dos atalhos é o globo.
   useAtalhos(config.atalhos, aberto ? {} : { configuracoes: configurar });

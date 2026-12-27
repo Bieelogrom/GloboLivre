@@ -46,6 +46,8 @@ try {
   await a.clicar('Ajuda'); await js(`[...document.querySelectorAll('.itens button')].find(b=>b.textContent.startsWith('Documentação')).click()`); await ate('menu', aberta);
   await js(`[...document.querySelectorAll('.documentacao nav button')].find(b=>b.textContent==='Medir').click()`); await espera(300);
   const noAlto = (t) => js(`(()=>{const x=document.querySelector('.documentacao .texto'),h=[...x.querySelectorAll('[data-titulo]')].find(h=>h.dataset.titulo===${JSON.stringify(t)});return Math.abs(h.getBoundingClientRect().top-x.getBoundingClientRect().top-8)<3})()`);
+  assert.equal(await js(`(async()=>{const n=[...document.querySelectorAll('.documentacao nav button')],r=[];for(const b of n){b.click();await new Promise(f=>setTimeout(f,80));const m=document.querySelector('.documentacao nav [aria-current]');if(m!==b)r.push(b.textContent+' marcou '+m?.textContent)}return r.join('; ')})()`), '', 'o índice marca a seção clicada');
+  await js(`[...document.querySelectorAll('.documentacao nav button')].find(b=>b.textContent==='Medir').click()`); await espera(150);
   assert.ok(await noAlto('Medir')); assert.equal(await js(`document.querySelector('.documentacao nav [aria-current]').textContent`), 'Medir');
   console.log('ok  índice leva à seção');
   const buscar = async (t) => { await a.digitar('.documentacao [name=busca-ajuda]', t); await espera(150); };
@@ -68,7 +70,7 @@ try {
   await js(`document.querySelector('.configuracoes summary').click();document.querySelector('.atalhos li[data-id=documentacao]').scrollIntoView()`); await a.foto('b-10-atalho');
   await js(`(()=>{const b=document.querySelector('.atalhos li[data-id=documentacao] .tecla');b.focus();b.click()})()`); await espera(100); await tecla('F2', 113);
   await ate('trocou', () => JSON.parse(readFileSync(arquivoConfig, 'utf8')).atalhos.documentacao === 'F2');
-  await a.clicar('Concluir'); await js('document.activeElement.blur()'); await f1(); assert.equal(await aberta(), false); await tecla('F2', 113); assert.ok(await aberta()); await esc();
+  await a.clicar('Fechar'); await js('document.activeElement.blur()'); await f1(); assert.equal(await aberta(), false); await tecla('F2', 113); assert.ok(await aberta()); await esc();
   console.log('ok  atalho configurável: F2 no lugar do F1');
   assert.deepEqual(a.tela.erros, []);
 } catch (e) {

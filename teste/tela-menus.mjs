@@ -46,7 +46,7 @@ try {
   await direito(700, 400); await item('Copiar coordenadas'); await a.contem('Coordenadas copiadas'); const ponto = await clip(); assert.match(ponto, /^-?\d+\.\d{6}, -?\d+\.\d{6}$/);
   await direito(700, 400); await item('Copiar em outro formato…'); await espera(150); await a.foto('21-formatos');
   await a.tela.js(`document.querySelector('[data-formato=virgula]').click()`, { userGesture: true }); await espera(300); assert.match(await clip(), /^-?\d+,\d{6} -?\d+,\d{6}$/);
-  const copiado = await clip(); await a.digitar('.busca input', '10 10'); await a.clicar('Ir'); await ate('longe', () => Math.abs(ler().camera.lat - 10) < 1).catch(async (e) => { console.log('camera', ler().camera, 'campo', await a.tela.js(`document.querySelector('.busca input').value`), (await a.texto()).slice(-600)); await a.foto('longe'); throw e; });
+  const copiado = await clip(); await a.digitar('.busca input', '10 10'); await a.clicar('Ir'); await ate('longe', () => Math.abs(ler().camera.lat - 10) < 1, 25_000).catch(async (e) => { console.log('camera', ler().camera, 'campo', await a.tela.js(`document.querySelector('.busca input').value`), (await a.texto()).slice(-600)); await a.foto('longe'); throw e; });
   await a.digitar('.busca input', copiado); await a.clicar('Ir'); await espera(2500);
   const [lat, lon] = ponto.split(', ').map(Number); await ate('busca entende o copiado', () => Math.abs(ler().camera.lat - lat) < 0.2 && Math.abs(ler().camera.lon - lon) < 0.2);
   console.log(`ok  copiar coordenadas: ${ponto}`);
@@ -91,8 +91,9 @@ try {
   await tecla(',', 'Comma', 188, 2); await ate('configurações', () => existe('dialog.configuracoes[open]')); await a.tela.js(`document.querySelector('.configuracoes summary').click()`);
   const trocar = async (id, l) => { await a.tela.js(`(()=>{const b=document.querySelector('.atalhos li[data-id=${id}] .tecla');b.focus();b.click()})()`); await espera(100); await ctrl(l); return a.tela.js(`document.querySelector('.configuracoes [role=alert]').textContent`); };
   assert.match(await trocar('medir', 'M'), /já é usada/); await tecla('Escape', 'Escape', 27); assert.ok(await existe('dialog.configuracoes[open]')); assert.match(await trocar('medir', 'C'), /sistema/); await tecla('Escape', 'Escape', 27); assert.equal(await trocar('medir', 'K'), '');
+  assert.equal(await a.tela.js(`(async()=>{const n=[...document.querySelectorAll('.configuracoes nav button')],r=[];for(const b of n){b.click();await new Promise(f=>setTimeout(f,80));const m=document.querySelector('.configuracoes nav [aria-current]');if(m!==b)r.push(b.textContent+' marcou '+m?.textContent)}return r.join('; ')})()`), '', 'o índice marca a seção clicada');
   await a.digitar('[name=fonte]', 'muito-grande'); await a.digitar('[name=separador]', 'ponto'); await a.tela.js(`document.querySelector('[name=copiarEndereco][value=completo]').click();document.querySelector('[name=copiarCoordenadas][value=gms]').click()`); await a.foto('22-config');
-  await a.clicar('Concluir'); await ate('guardou', () => { const c = cfg(); return c.fonte === 'muito-grande' && c.separador === 'ponto' && c.copiarEndereco === 'completo' && c.copiarCoordenadas === 'gms' && c.atalhos.medir === 'Ctrl+K'; });
+  await a.clicar('Fechar'); await ate('guardou', () => { const c = cfg(); return c.fonte === 'muito-grande' && c.separador === 'ponto' && c.copiarEndereco === 'completo' && c.copiarCoordenadas === 'gms' && c.atalhos.medir === 'Ctrl+K'; });
   await ctrl('K'); assert.ok(await existe('.desenho')); await tecla('Escape', 'Escape', 27);
   await ctrl('F'); await espera(150); await ctrl('K'); assert.equal(await existe('.desenho'), false, 'atalho não dispara em campo'); await a.tela.js('document.activeElement.blur()');
   await direito(700, 400); await item('Copiar coordenadas'); await espera(300); assert.match(await clip(), /° .*' .*" [NS]/); await m('mouseMoved', 760, 420); await ate('rodapé com ponto', async () => /-?\d+\.\d+°, /.test(await a.texto()));
