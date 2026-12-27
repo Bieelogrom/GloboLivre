@@ -11,6 +11,7 @@ import { carregarProjeto, Configuracao, esperarGravacoes, gravarProjeto, Recente
 import { Confianca } from './confianca';
 import { lerIrmaos } from './irmaos';
 import { ORIGEM, origemPermitida } from './origem';
+import { Porteiro, Resolvedor } from './porteiro';
 import { aplicar, verificar } from './atualizacao';
 import { baixar, MAX_DADOS } from './rede';
 
@@ -31,6 +32,41 @@ let config: Configuracao;
 let confianca: Confianca;
 /** Endereços locais do projeto aberto que a pessoa ainda não permitiu: sem resposta ou recusados. */
 let retidos = new Set<string>();
+
+const porteiro = new Porteiro(
+  new Resolvedor(async (nome) => (await session.defaultSession.resolveHost(nome.replace(/^\[|\]$/g, ''))).endpoints.map((e) => e.address)),
+  {
+    lembrado: async (caminho, servidor) => (await confianca.pendentes(caminho, [`acesso:${servidor}`])).length === 0,
+    lembrar: (caminho, servidor) => confianca.permitir(caminho, [`acesso:${servidor}`]),
+    temProxy: async (url) => (await session.defaultSession.resolveProxy(url)).split(';').some((p) => !/^\s*(DIRECT)?\s*$/i.test(p)),
+    avisar: (barradas) => janela?.webContents.send('barrados', barradas),
+    perguntar: async (destino, veioDe, pedido) => {
+      if (!janela) return false;
+      const r = await dialog.showMessageBox(janela, {
+        type: 'warning', message: `${pedido === 'imagens' ? 'Um mapa' : 'Este projeto'} quer acessar um aparelho da sua rede local.`,
+        detail: `${pedido === 'imagens' ? 'Um mapa pediu imagens' : 'Os dados ligados deste projeto pediram informações'} a um aparelho da sua rede local (${destino})${veioDe === null ? '' : `, a mando do servidor ${veioDe}`}.\n\n`
+          + 'Se você não conhece esse aparelho, bloqueie. Se permitir, o programa não pergunta de novo neste projeto.',
+        buttons: ['Bloquear', 'Permitir'], defaultId: 0, cancelId: 0,
+      });
+      return r.response === 1;
+    },
+  },
+);
+
+/** Todos os endereços de mapas e dados ligados do projeto. */
+const enderecos = (p: Aberto['projeto']) => [...p.mapas, ...p.ligacoes].map((x) => x.url);
+
+/** Os pedidos do processo principal ficam de fora: `baixar` tem a própria conferência (rede.ts). */
+function vigiarPedidos() {
+  const filtro = { urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] };
+  const pedidos = session.defaultSession.webRequest;
+  pedidos.onBeforeRequest(filtro, (d, continuar) => {
+    if (d.webContentsId === undefined) { continuar({}); return; }
+    porteiro.conferir(d.id, d.url).then((pode) => continuar({ cancel: !pode }), () => continuar({ cancel: true }));
+  });
+  pedidos.onCompleted(filtro, (d) => porteiro.terminou(d.id));
+  pedidos.onErrorOccurred(filtro, (d) => porteiro.terminou(d.id));
+}
 
 const TEMAS = { sistema: 'system', claro: 'light', escuro: 'dark' } as const satisfies Record<Tema, string>;
 const aplicarTema = () => { nativeTheme.themeSource = TEMAS[config.atual.tema]; };
@@ -60,7 +96,8 @@ function atender<A extends unknown[], R>(canal: string, f: (...a: A) => R | Prom
   });
 }
 
-async function assumir(caminho: string, projeto: Aberto['projeto'], locais: string[] = []): Promise<Aberto> {
+async function assumir(caminho: string, projeto: Aberto['projeto']): Promise<Aberto> {
+  const locais = await porteiro.abrir(caminho, enderecos(projeto), enderecosLocais(projeto), (u) => confianca.pendentes(caminho, u));
   retidos = new Set(locais);
   caminhoAtual = caminho;
   await recentes.registrar(caminho, projeto.nome);
@@ -84,7 +121,9 @@ function registrarCanais() {
     // O sistema só pergunta sobre substituir o nome digitado, não o que ganhou a extensão aqui.
     if (caminho !== r.filePath && existsSync(caminho)) throw new Error('Já existe um projeto com esse nome nessa pasta.');
     const gravado = await gravarProjeto(caminho, projeto);
-    await confianca.permitir(caminho, enderecosLocais(gravado)).catch(console.error);
+    const locais = enderecosLocais(gravado);
+    const porNome = await porteiro.locaisPorNome(enderecos(gravado), locais);
+    await confianca.permitir(caminho, [...locais, ...porNome]).catch(console.error);
     return assumir(caminho, gravado);
   });
   atender('abrir', async (pedido?: string) => {
@@ -96,17 +135,17 @@ function registrarCanais() {
     } else if (!recentes.contem(caminho)) throw new Error('Este projeto não está na lista de recentes.');
     if (!existsSync(caminho)) throw new Error('O arquivo não foi encontrado. Ele pode ter sido movido ou apagado.');
     const projeto = await carregarProjeto(caminho);
-    return assumir(caminho, projeto, await confianca.pendentes(caminho, enderecosLocais(projeto)));
+    return assumir(caminho, projeto);
   });
   atender('salvar', async (dados: unknown, pedido: unknown) => {
     const caminho = caminhoAtual;
     if (!caminho) throw new Error('Nenhum projeto aberto.');
     // Um salvamento atrasado de um projeto não pode cair por cima de outro, aberto depois.
     if (pedido !== caminho) throw new Error('Este projeto não está mais aberto; nada foi salvo.');
-    const recusados = retidos;
     const p = await gravarProjeto(caminho, dados);
     // O que a própria pessoa acrescentou fica permitido; o que veio no projeto continua dependendo da resposta dela.
-    await confianca.permitir(caminho, enderecosLocais(p).filter((u) => !recusados.has(u))).catch(console.error);
+    const locais = enderecosLocais(p);
+    await confianca.permitir(caminho, await porteiro.salvou(caminho, enderecos(p), locais)).catch(console.error);
     if (recentes.ver().find((r) => r.caminho === caminho)?.nome !== p.nome) {
       await recentes.registrar(caminho, p.nome);
       janela?.setTitle(`${p.nome} - GloboLivre`);
@@ -142,7 +181,10 @@ function registrarCanais() {
       extras: await lerIrmaos(caminho, MAX_DADOS),
     };
   });
-  atender('baixar', (url: string, origem: string | null) => baixar(url, origem));
+  atender('baixar', (url: string, origem: string | null) => {
+    if (retidos.has(url)) throw new Error('Endereço não permitido.');
+    return baixar(url, origem, (u, anterior) => porteiro.conferirDownload(u, anterior));
+  });
   atender('config', () => config.atual);
   atender('mudarConfig', async (p: unknown) => { const t = config.mudar(p); aplicarTema(); await t; });
   atender('procurarAtualizacao', () => verificar(raiz));
@@ -151,8 +193,10 @@ function registrarCanais() {
     if (!caminhoAtual) throw new Error('Nenhum projeto aberto.');
     await confianca.permitir(caminhoAtual, [...retidos]);
     retidos.clear();
+    porteiro.permitirRetidos();
   });
-  atender('sair', () => { caminhoAtual = null; janela?.setTitle('GloboLivre'); });
+  atender('barrados', () => porteiro.barradas());
+  atender('sair', () => { caminhoAtual = null; porteiro.fechar(); janela?.setTitle('GloboLivre'); });
 }
 
 /** Antes de fechar, pede à tela que grave o que falta e espera a fila de gravação; se não der, pergunta. */
@@ -197,6 +241,7 @@ function cuidarDaQueda(j: BrowserWindow) {
   j.webContents.on('render-process-gone', async (_e, detalhes) => {
     if (detalhes.reason === 'clean-exit' || j.isDestroyed()) return;
     caminhoAtual = null;
+    porteiro.fechar();
     j.setTitle('GloboLivre');
     await dialog.showMessageBox(j, {
       type: 'error', message: 'A tela do GloboLivre parou de funcionar.',
@@ -248,6 +293,7 @@ else {
       const alvo = arquivoLocal(req.url);
       return alvo ? net.fetch(pathToFileURL(alvo).href) : new Response('Não encontrado', { status: 404 });
     });
+    vigiarPedidos();
     registrarCanais();
     criarJanela();
   });

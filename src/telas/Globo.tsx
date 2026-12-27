@@ -7,11 +7,11 @@ import { ESCALAS, type Config } from '../comum/config';
 import { copiar } from '../comum/copiar';
 import { medir } from '../comum/medidas';
 import {
-  coordenadasParaCopiar, descendentes, MAX_LIGACOES, escondidos, formatarAltura, formatarArea, formatarCoordenadas, formatarDistancia, MINIMO,
+  coordenadasParaCopiar, descendentes, MAX_LIGACOES, escondidos, formatarAltura, formatarArea, formatarCoordenadas, formatarDistancia, lerAltura, MINIMO,
   type CopiaCoordenadas, type Ligacao, type Lugar, type Mapa, type Pasta, type Posicao, type Projeto, type TipoLugar,
 } from '../comum/projeto';
 import { escreverKml, paraBytes, paraKmz, type Conteudo } from '../comum/dados';
-import { enderecosLocais, semSegredo, temSegredo } from '../comum/enderecos';
+import { semSegredo, temSegredo } from '../comum/enderecos';
 import { GloboVivo, type PedidoDeMenu, type Ponto } from '../globo';
 import { importarArquivo, importarUrl, SistemaDesconhecido } from '../importar';
 import { useLigacoes } from '../ligacoes';
@@ -114,10 +114,18 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
   const [segredo, setSegredo] = useState<{ tipo: 'kml' | 'kmz'; ligacoes: Ligacao[] } | null>(null);
   // Mapas e ligações que não podem ser carregados nesta sessão. Continuam no projeto como estão.
   const [barrados] = useState<ReadonlySet<string>>(() => {
+    // Pelo endereço, e não pelo que o texto aparenta: um nome público pode ter sido retido por apontar para a rede local.
     const nao = new Set(bloqueados);
-    const barrado = (mapas: Mapa[], ligacoes: Ligacao[]) => enderecosLocais({ ...inicial, mapas, ligacoes }).some((u) => nao.has(u));
-    return new Set(nao.size ? [...inicial.mapas.filter((m) => barrado([m], [])), ...inicial.ligacoes.filter((l) => barrado([], [l]))].map((x) => x.id) : []);
+    return new Set([...inicial.mapas, ...inicial.ligacoes].filter((x) => nao.has(x.url)).map((x) => x.id));
   });
+  // Endereços com pedidos barrados pelo processo principal durante o uso: continuam ligados, mas com o aviso.
+  const [naRede, setNaRede] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    const receber = (urls: string[]) => setNaRede(new Set(urls));
+    const parar = api.aoBarrar(receber);
+    void api.barrados().then(receber);
+    return parar;
+  }, []);
   const mapasNoGlobo = useMemo(() => projeto.mapas.filter((m) => !barrados.has(m.id)), [projeto.mapas, barrados]);
   const ligacoesPermitidas = useMemo(() => projeto.ligacoes.filter((l) => !barrados.has(l.id)), [projeto.ligacoes, barrados]);
   const { estados, atualizar } = useLigacoes(ligacoesPermitidas);
@@ -515,7 +523,7 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
                 <button className="icone" disabled={barrada || e?.carregando} aria-label={`Atualizar ${l.nome}`} title="Atualizar" onClick={() => void atualizar(l)}><Icone nome="atualizar" /></button>
                 <button className="icone" aria-label={`Editar ${l.nome}`} title="Editar" onClick={() => setLigacao(l)}><Icone nome="editar" /></button>
               </div>
-              {barrada && <p className="nota">Bloqueado: rede local</p>}
+              {(barrada || naRede.has(l.url)) && <p className="nota">Bloqueado: rede local</p>}
               <p className={e?.erro ? 'erro' : 'nota'} role="status">{e?.carregando ? 'Baixando…' : e?.erro || (e?.conteudo ? `${plural(e.conteudo.lugares.length)}, às ${new Date(e.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : '')}</p>
               {!!e?.conteudo?.avisos.length && <p className="nota">Não mostrado: {e.conteudo.avisos.join('; ')}.</p>}
               {l.visivel && e?.conteudo && <Arvore comando={comandoPastas} pastas={e.conteudo.pastas} lugares={e.conteudo.lugares} acoes={{ ir, abrirLugar: setVendo }} />}
@@ -541,7 +549,7 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
                 <button disabled={i === projeto.mapas.length - 1} aria-label={`Descer ${m.nome}`} title="Descer" onClick={() => mover(i, 1)}>↓</button>
                 <button aria-label={`Remover ${m.nome}`} title="Remover" onClick={() => mudar({ mapas: projeto.mapas.filter((x) => x.id !== m.id) })}>×</button>
               </div>
-              {barrados.has(m.id) && <p className="nota">Bloqueado: rede local</p>}
+              {(barrados.has(m.id) || naRede.has(m.url)) && <p className="nota">Bloqueado: rede local</p>}
               {falhas.has(m.id) && <p className="erro">Parte deste mapa não carregou.</p>}
             </li>
           ))}
@@ -685,10 +693,9 @@ function EditarLugar({ lugar, projeto, novo, leitura = false, aoGuardar, aoRemov
     const novoLugar = { ...l, nome: l.nome.trim() || lugar.nome };
     // Sem mexer no campo, o valor em metros fica como está, sem arredondar na ida e volta da unidade.
     if (l.tipo === 'poligono' && altura !== (lugar.altura ? emTexto(lugar.altura) : '')) {
-      const t = altura.trim();
-      if (t && !/^\d+([.,]\d+)?$/.test(t)) { setErroAltura(`Digite a altura só com números, como ${(12.5).toLocaleString(localNumeros)}.`); return; }
-      const metros = Number(t.replace(',', '.')) * fator;
-      if (metros > 0) novoLugar.altura = metros; else delete novoLugar.altura;
+      const lida = lerAltura(altura, projeto.unidades);
+      if ('erro' in lida) { setErroAltura(lida.erro); return; }
+      if (lida.metros) novoLugar.altura = lida.metros; else delete novoLugar.altura;
     }
     aoGuardar(novoLugar);
   }

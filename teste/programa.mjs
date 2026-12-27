@@ -12,7 +12,7 @@ mkdirSync(saida, { recursive: true });
 export const arquivo = path.join(pasta, 'Teste.globolivre');
 mkdirSync(path.join(pasta, 'perfil'));
 export const arquivoConfig = path.join(pasta, 'perfil', 'config.json');
-writeFileSync(arquivoConfig, JSON.stringify({ tema: 'claro', procurarAtualizacoes: false })); // o teste não mexe no repositório
+writeFileSync(arquivoConfig, JSON.stringify({ tema: 'claro', procurarAtualizacoes: false, frases: !!process.env.GLOBOLIVRE_FRASES })); // o teste não mexe no repositório, e só o tela.mjs consulta o serviço de frases
 export const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 export const ler = () => JSON.parse(readFileSync(arquivo, 'utf8'));
 

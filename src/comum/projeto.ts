@@ -45,13 +45,22 @@ const objeto = (v: unknown): Bruto => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('O arquivo não é um projeto do GloboLivre.');
   return v as Bruto;
 };
-const texto = (v: unknown, padrao: string, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : padrao);
+/** Ler de novo o que já foi lido não muda nada: sem sobra de espaço nem metade de um caractere depois do corte. */
+const texto = (v: unknown, padrao: string, max: number) => {
+  const t = typeof v === 'string' ? v.trim() : '';
+  return (t.length > max ? t.slice(0, max).replace(/[\ud800-\udbff]$/, '').trim() : t) || padrao;
+};
+/** Um endereço nunca é cortado: cortado, seria outro, e passaria por um que a pessoa digitou. Longo demais é recusado. */
+const MAX_URL = 2000;
+const URL_LONGA = `O endereço é longo demais: o limite é de ${MAX_URL} caracteres.`;
+const endereco = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const numero = (v: unknown, padrao: number, min: number, max: number) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : padrao;
 const opcao = <T extends string>(v: unknown, lista: readonly T[], padrao: T) => (lista.includes(v as T) ? (v as T) : padrao);
 
 /** Devolve o motivo de a URL não servir como mapa, ou null se servir. */
 export function erroUrlMapa(url: string): string | null {
+  if (url.length > MAX_URL) return URL_LONGA;
   if (!/^https?:\/\/[^/{}\s]*[^/\s]+\//i.test(url)) return 'O endereço precisa começar com https:// ou http://.';
   if (url.includes('{bbox-epsg-3857}')) return null; // WMS: a área de cada quadro vai no lugar do campo
   if (!url.includes('{z}') || !url.includes('{x}') || !(url.includes('{y}') || url.includes('{-y}')))
@@ -60,6 +69,7 @@ export function erroUrlMapa(url: string): string | null {
 }
 
 export const erroUrlDados = (url: string): string | null => {
+  if (url.length > MAX_URL) return URL_LONGA;
   try { if (/^https?:$/.test(new URL(url).protocol)) return null; } catch { /* mesmo aviso */ }
   return 'O endereço precisa começar com https:// ou http://.';
 };
@@ -145,7 +155,7 @@ export function lerProjeto(dados: unknown): Projeto {
   };
   const mapas = (Array.isArray(d.mapas) ? d.mapas : []).slice(0, 100).map((bruto, i): Mapa => {
     const m = objeto(bruto);
-    const url = texto(m.url, '', 2000);
+    const url = endereco(m.url);
     const erro = erroUrlMapa(url);
     if (erro) throw new Error(`Mapa ${i + 1}: ${erro}`);
     return {
@@ -173,7 +183,7 @@ export function lerProjeto(dados: unknown): Projeto {
   });
   const ligacoes = (Array.isArray(d.ligacoes) ? d.ligacoes : []).slice(0, MAX_LIGACOES).map((bruto, i): Ligacao => {
     const l = objeto(bruto);
-    const url = texto(l.url, '', 2000);
+    const url = endereco(l.url);
     const erro = erroUrlDados(url);
     if (erro) throw new Error(`Dados ligados ${i + 1}: ${erro}`);
     return { id: unico(l.id, `ligacao-${i}`), url, nome: texto(l.nome, 'Dados ligados', 120), intervalo: Math.round(numero(l.intervalo, 0, 0, 1440)), visivel: l.visivel !== false };
@@ -200,6 +210,25 @@ export const definirSeparador = (s: Separador) => { localNumeros = s === 'ponto'
 const fixo = (n: number, casas: number) => n.toLocaleString(localNumeros, { minimumFractionDigits: casas, maximumFractionDigits: casas });
 /** Contagens ("e mais 1.234") com o mesmo separador escolhido para os números. */
 export const formatarContagem = (n: number) => fixo(n, 0);
+
+/** Altura digitada na ficha, na unidade do projeto. Campo vazio é sem altura; o que não pode ser guardado volta como erro. */
+export function lerAltura(digitado: string, unidades: Unidades): { metros?: number } | { erro: string } {
+  const t = digitado.trim();
+  if (!t) return {};
+  const [milhar, decimal] = localNumeros === 'en-US' ? [',', '.'] : ['.', ','];
+  // "1.000" com vírgula decimal (ou "1,000" com ponto) seria lido como 1: melhor perguntar do que trocar o valor.
+  if (new RegExp(`^-?[1-9]\\d{0,2}(\\${milhar}\\d{3})+(\\${decimal}\\d+)?$`).test(t))
+    return { erro: `Não separe os milhares. Digite, por exemplo, 1000 ou 12${decimal}5.` };
+  if (!/^-?\d+([.,]\d+)?$/.test(t)) return { erro: `Digite a altura só com números, como 12${decimal}5.` };
+  const valor = Number(t.replace(',', '.'));
+  if (!(valor > 0)) return { erro: 'A altura precisa ser maior que zero. Para tirar a altura, deixe o campo vazio.' };
+  const [fator, unidade] = unidades === 'metrico' ? [1, 'm'] : [0.3048, 'pés'];
+  // O máximo com duas casas, como a ficha mostra: 3280,84 pés passam um nada de 1000 m e valem 1000 m.
+  const maximo = Math.round((ALTURA_MAX / fator) * 100) / 100;
+  if (valor > maximo)
+    return { erro: `A altura máxima é ${maximo.toLocaleString(localNumeros, { useGrouping: false })} ${unidade}.` };
+  return { metros: Math.min(ALTURA_MAX, valor * fator) };
+}
 
 export function formatarCoordenadas(lat: number, lon: number, formato: Coordenadas): string {
   if (formato === 'decimal') return `${fixo(lat, 5)}°, ${fixo(lon, 5)}°`;

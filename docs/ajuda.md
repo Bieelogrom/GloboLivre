@@ -150,7 +150,7 @@ Depois de concluir, abre-se a ficha do lugar:
 
 - **Nome**, e **Descrição**, um texto livre de até 5000 caracteres.
 - **Cor**, escolhida entre seis cores da paleta do programa.
-- **Altura em metros** (ou em pés, se o projeto usa pés e milhas), só no polígono e opcional. Com altura, o polígono vira um prédio que sai do chão. Veja **Abrir arquivos de dados**.
+- **Altura em metros** (ou em pés, se o projeto usa pés e milhas), só no polígono e opcional. Precisa ser maior que zero e até 1000 metros (3280,84 pés). A ficha recusa valor fora disso e não aceita separador de milhar: digite 1000, não 1.000. O que você digitou continua na tela, para corrigir. Com altura, o polígono vira um prédio que sai do chão. Veja **Abrir arquivos de dados**.
 - **Pasta**, se você tiver criado pastas.
 
 **Guardar** grava o lugar. **Cancelar**, ou **Descartar** no caso de lugar novo, fecha sem gravar.
@@ -194,7 +194,7 @@ Em **Adicionar mapa**, ou em **Adicionar > Mapa da web…**, a lista traz três 
 
 Na mesma janela, em **Ou cole o endereço de um mapa da web**, informe:
 
-- **Endereço**: começa com `https://` ou `http://` e tem `{z}`, `{x}` e `{y}`, que o programa troca pela posição de cada pedaço do mapa. Um exemplo é `https://servidor/{z}/{x}/{y}.png`. Também vale o endereço de um serviço WMS. Veja **Serviço WMS**.
+- **Endereço**: começa com `https://` ou `http://` e tem `{z}`, `{x}` e `{y}`, que o programa troca pela posição de cada pedaço do mapa. Um exemplo é `https://servidor/{z}/{x}/{y}.png`. Também vale o endereço de um serviço WMS. Veja **Serviço WMS**. Um endereço com mais de 2000 caracteres é recusado, com aviso.
 - **Nome**: como o mapa aparece na lista.
 - **Autor ou fonte**: a atribuição do mapa. Ela aparece na tela e na imagem salva.
 - **Nível máximo de detalhe**: até onde o mapa tem imagens. O padrão é 19. Se não souber, deixe o padrão. Esse campo não aparece para serviços WMS.
@@ -273,7 +273,7 @@ Sem o sistema certo, os lugares caem em outro ponto do mundo. O sistema SAD69 e 
 
 ### Prédios pela altura
 
-Um polígono com altura vira um prédio: ele sai do chão e sobe até a altura informada. A altura pode vir do arquivo, em campos com nomes como `height`, `altura` ou `building:height`. Você também pode digitar a altura na ficha do lugar. O campo se chama Altura em metros, ou Altura em pés se o projeto usa pés e milhas. Valores acima de 1000 metros são ignorados.
+Um polígono com altura vira um prédio: ele sai do chão e sobe até a altura informada. A altura pode vir do arquivo, em campos com nomes como `height`, `altura` ou `building:height`. Você também pode digitar a altura na ficha do lugar. O campo se chama Altura em metros, ou Altura em pés se o projeto usa pés e milhas. Alturas de zero ou acima de 1000 metros não são usadas: o polígono entra sem volume, e a importação avisa.
 
 ### Atributos e descrições
 
@@ -285,7 +285,7 @@ Um KML pode apontar para outros arquivos na internet. O programa baixa esses lin
 
 ## Dados ligados a um endereço
 
-Em **Adicionar dados**, informe um endereço de KML, KMZ, GeoJSON, Shapefile em ZIP, GeoPackage ou MapInfo. Escolha uma destas opções:
+Em **Adicionar dados**, informe um endereço de KML, KMZ, GeoJSON, Shapefile em ZIP, GeoPackage ou MapInfo. Um endereço com mais de 2000 caracteres é recusado, com aviso. Escolha uma destas opções:
 
 - **Importar uma cópia**: os dados vão para o projeto e podem ser editados. Eles não acompanham a fonte.
 - **Manter ligado ao endereço**: o programa guarda só o endereço e baixa os dados. Os dados não podem ser editados, e acompanham a fonte.
@@ -423,7 +423,7 @@ O projeto fica no lugar do computador que você escolheu. O programa não envia 
 
 ### O que sai do computador
 
-- **Tela inicial**: ao abrir o programa, as miniaturas dos três mapas prontos (satélite da NASA, OpenStreetMap e OpenTopoMap) são baixadas dos servidores desses mapas. Também saem sozinhas a frase da tela inicial e a procura de atualizações, se essas opções estiverem ligadas.
+- **Tela inicial**: as miniaturas dos mapas prontos são desenhos que vêm no programa, e não são baixadas de nenhum servidor de mapas. Também saem sozinhas a frase da tela inicial e a procura de atualizações, se essas opções estiverem ligadas.
 - **Mapas**: os servidores de cada mapa que você escolheu (satélite da NASA, OpenStreetMap, OpenTopoMap, ou o endereço que você colou) recebem os pedidos das imagens. Como em qualquer site, eles veem o endereço de rede do seu computador. Em um serviço WMS, a lista de mapas é pedida ao servidor ao clicar em **Ver mapas do serviço**, e as imagens são pedidas quando o mapa aparece no globo.
 - **Relevo**: quando o relevo está ligado, o programa baixa os dados de altura do Terrain Tiles, hospedado pela Amazon.
 - **Busca por nome**: o texto digitado vai para o Nominatim, um serviço de busca de nomes e endereços do OpenStreetMap. Só as coordenadas em um dos formatos aceitos, listados em **Buscar**, não saem do computador. Qualquer outro texto é tratado como nome e sai.
@@ -444,9 +444,13 @@ Se você abrir um projeto que traz esses endereços, sem ter sido você quem o c
 - **Abrir sem acessar**: abre o projeto, mas o que depende desses endereços fica de fora. Nada é apagado. Essa é a opção padrão.
 - **Permitir**: o programa acessa esses endereços para este projeto.
 
-Há dois limites conhecidos, ambos em correção: um nome público que aponta para a rede local pode não ser recusado, e um mapa que redireciona as imagens para a rede local pode carregar sem pedir a sua permissão. Por isso, abra projetos só de pessoas em quem você confia.
+Enquanto um endereço não é permitido, os mapas e dados que dependem dele aparecem como **Bloqueado: rede local**. Isso vale também para nomes públicos que levam à rede local.
 
-**Permitir** fica guardado neste computador, para este projeto, e não vai dentro do arquivo `.globolivre`. **Abrir sem acessar** vale só para aquela vez, e o programa pergunta de novo na próxima abertura. Enquanto isso, os mapas e dados nesses endereços aparecem como **Bloqueado: rede local**.
+Depois de aberto, um mapa ou um dado ligado pode tentar chegar à rede local por outro caminho, como um redirecionamento. Nesse caso, o programa pergunta se você quer **Bloquear** ou **Permitir**. O padrão é **Bloquear**. Depois de 3 perguntas no mesmo projeto aberto, os novos endereços são bloqueados sem perguntar. Dados ligados são conferidos a cada atualização.
+
+**Permitir** fica guardado neste computador, só para aquele servidor e porta e só para aquele projeto, e não vai dentro do arquivo `.globolivre`. **Bloquear** vale até você fechar o projeto. **Abrir sem acessar** vale só para aquela vez.
+
+Há limites que restam. O destino de um nome pode mudar logo depois da conferência. Com proxy (um intermediário de rede), a conferência pode não valer. Se a conferência demora, o programa espera até 30 segundos; se falha, tenta de novo por cerca de 8 segundos. Sem internet, ou sem resposta a tempo, as imagens daquele mapa não aparecem, e mover o globo tenta de novo. Um dado ligado cujo nome passe a apontar para a rede local depois de adicionado também faz o programa perguntar. Por isso, abra projetos só de pessoas em quem você confia.
 
 ### Links com senha ou chave
 

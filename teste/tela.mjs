@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { abrirPrograma, arquivo, arquivoConfig, ate, espera, ler, limpar, pasta, saida } from './programa.mjs';
+process.env.GLOBOLIVRE_FRASES = '1';
+const { abrirPrograma, arquivo, arquivoConfig, ate, espera, ler, limpar, pasta, saida } = await import('./programa.mjs');
 
 let a;
 try {

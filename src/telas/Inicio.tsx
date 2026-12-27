@@ -1,6 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, mensagem } from '../api';
 import logo from '../ativos/logo-escuro.png';
+import miniRuas from '../ativos/mini-ruas.svg';
+import miniSatelite from '../ativos/mini-satelite.svg';
+import miniTopografico from '../ativos/mini-topografico.svg';
 import { CATALOGO, LOCAIS, novoMapa } from '../comum/catalogo';
 import { erroUrlMapa, lerGraus, VERSAO, type Aberto, type Coordenadas, type Mapa, type Recente, type Unidades } from '../comum/projeto';
 import type { Config } from '../comum/config';
@@ -16,7 +19,8 @@ import { Opcoes } from './Opcoes';
 
 // Aqui só entra link com {z}/{x}/{y}; o serviço WMS é escolhido já com o projeto aberto.
 const ORIENTACAO_WMS = 'Este é o endereço de um serviço de mapas (WMS). Crie o projeto com outro mapa base e, depois que ele abrir, cole o endereço em Adicionar mapa.';
-const amostra = (url: string) => url.replace('{z}', '5').replace('{x}', '11').replace('{y}', '18');
+// Desenhos que vêm no programa: a tela inicial não pede nada aos servidores de mapas.
+const MINIATURAS: Record<string, string> = { nasa: miniSatelite, osm: miniRuas, topo: miniTopografico };
 const data = (ms: number) => new Date(ms).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' });
 
 // Uma procura por vez que o programa abre, não a cada volta à tela inicial.
@@ -133,7 +137,7 @@ export function Inicio({ config, aoAbrir, aoConfigurar }: { config: Config; aoAb
               {CATALOGO.map((m) => (
                 <label key={m.chave} className="cartao">
                   <input type="radio" name="base" value={m.chave} checked={base === m.chave} onChange={() => setBase(m.chave)} />
-                  <img src={amostra(m.url)} alt="" />
+                  <img src={MINIATURAS[m.chave]} alt="" />
                   <strong>{m.nome}</strong><span>{m.resumo}</span>
                 </label>
               ))}

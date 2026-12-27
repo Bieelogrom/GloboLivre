@@ -1,9 +1,10 @@
-import { app, net, session } from 'electron';
-import { ehLocal, mesmaMaquina, podeSeguir } from './enderecos';
+import { app, net } from 'electron';
+import { podeSeguir } from './enderecos';
 
 export const MAX_DADOS = 100 * 1024 * 1024;
 const PRAZO = 60_000;
 const MAX_SALTOS = 5;
+const SEM_RESPOSTA = 'O endereço não respondeu. Confira se ele está certo e se há conexão.';
 
 type Resposta = { destino: string } | { bytes: ArrayBuffer };
 
@@ -18,7 +19,7 @@ function pedir(url: string, prazo: AbortSignal): Promise<Resposta> {
     prazo.addEventListener('abort', vencer);
     r.setHeader('User-Agent', app.userAgentFallback);
     r.on('redirect', (_codigo, _metodo, destino) => { terminar(() => ok({ destino })); r.abort(); });
-    r.on('error', () => erro('O endereço não respondeu. Confira se ele está certo e se há conexão.'));
+    r.on('error', () => erro(SEM_RESPOSTA));
     r.on('response', (resposta) => {
       const { statusCode } = resposta;
       if (statusCode === 401 || statusCode === 403) { erro('O servidor exige login ou não permite o acesso.'); return; }
@@ -38,20 +39,17 @@ function pedir(url: string, prazo: AbortSignal): Promise<Resposta> {
   });
 }
 
-/** Um nome público também pode apontar para a rede local: confere os IPs antes do pedido. */
-async function resolveParaLocal(url: string): Promise<boolean> {
-  try {
-    const { endpoints } = await session.defaultSession.resolveHost(new URL(url).hostname);
-    return endpoints.some((e) => ehLocal(e.family === 'ipv6' ? `[${e.address}]` : e.address));
-  } catch { return false; } // sem DNS (atrás de proxy, por exemplo), o próprio pedido dirá se há erro
-}
-
 /** Feito aqui, e não na tela, porque a maioria dos servidores de KML não libera acesso a páginas (CORS). */
-export async function baixar(url: string, origem: string | null): Promise<{ url: string; bytes: ArrayBuffer }> {
+export async function baixar(
+  url: string, origem: string | null,
+  conferir: (url: string, anterior: string | null) => Promise<boolean | 'sem-resposta'>, // o destino, pelo DNS (porteiro.ts)
+): Promise<{ url: string; bytes: ArrayBuffer }> {
   const prazo = AbortSignal.timeout(PRAZO);
   let [atual, veioDe] = [url, origem];
   for (let i = 0; i <= MAX_SALTOS; i++) {
-    if (!podeSeguir(atual, veioDe) || (veioDe !== null && !mesmaMaquina(atual, veioDe) && await resolveParaLocal(atual))) throw new Error('Endereço não permitido.');
+    const pode = podeSeguir(atual, veioDe) && await conferir(atual, veioDe);
+    if (pode === 'sem-resposta') throw new Error(SEM_RESPOSTA);
+    if (!pode) throw new Error('Endereço não permitido.');
     const r = await pedir(atual, prazo);
     if ('bytes' in r) return { url: atual, bytes: r.bytes };
     [veioDe, atual] = [atual, new URL(r.destino, atual).href];

@@ -125,7 +125,7 @@ test('GeoPackage: uma pasta por tabela, cada uma no seu sistema', () => {
   mesmos(marcos.flatMap((l) => l.pontos), ref.marcos);
   assert.deepEqual(predios.map((l) => [l.nome, l.altura]), [['A', 15], ['B (1)', undefined], ['B (2)', undefined]]); // 2000 m não é prédio
   mesmos(predios[0].pontos, ref.predios.externo); mesmos(predios[0].furos![0], ref.predios.furo);
-  assert.equal(predios[0].atributos!.fid, undefined); assert.deepEqual(c.avisos, []);
+  assert.equal(predios[0].atributos!.fid, undefined); assert.deepEqual(c.avisos, ['Alturas acima de 1000 m (3280,84 pés) (o polígono entrou sem volume; o valor continua nos atributos) (2)']);
   const zip = lerDados(zipSync({ 'a/cidade.gpkg': ler('cidade.gpkg') }), 'x.zip', { sqlite });
   assert.equal(zip.lugares.length, c.lugares.length);
   assert.throws(() => lerDados(ler('cidade.gpkg').slice(0, 3000), 'x.gpkg', { sqlite }), /GeoPackage|danificado/);

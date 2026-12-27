@@ -15,6 +15,12 @@ contextBridge.exposeInMainWorld('globolivre', {
   aplicarAtualizacao: () => ipcRenderer.invoke('aplicarAtualizacao'),
   sair: () => ipcRenderer.invoke('sair'),
   permitirLocais: () => ipcRenderer.invoke('permitirLocais'),
+  barrados: () => ipcRenderer.invoke('barrados'),
+  aoBarrar: (f: (urls: string[]) => void) => {
+    const ouvir = (_e: unknown, urls: string[]) => f(urls);
+    ipcRenderer.on('barrados', ouvir);
+    return () => { ipcRenderer.removeListener('barrados', ouvir); };
+  },
   aoFechar: (salvarAgora: () => Promise<void>) => {
     const f = () => salvarAgora().then(
       () => ipcRenderer.send('fechar-resposta', true),

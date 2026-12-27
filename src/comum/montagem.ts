@@ -1,5 +1,5 @@
 // Monta o resultado de uma importação, aplicando os limites do projeto. Usado por todos os leitores.
-import { alturaValida, MAX_ATRIBUTOS, MAX_CHAVE, MAX_VALOR, type Lugar, type Pasta, type Posicao } from './projeto.ts';
+import { ALTURA_MAX, alturaValida, MAX_ATRIBUTOS, MAX_CHAVE, MAX_VALOR, type Lugar, type Pasta, type Posicao } from './projeto.ts';
 
 export interface LinkInterno { nome: string; href: string; pasta: string | null; visivel: boolean }
 export interface Conteudo { nome: string; pastas: Pasta[]; lugares: Lugar[]; links: LinkInterno[]; avisos: string[] }
@@ -8,6 +8,8 @@ export const LIMITE_LUGARES = 10_000;
 export const LIMITE_PASTAS = 10_000;
 export const LIMITE_VERTICES = 2_000_000;
 export const COR = '#FF5230';
+// O leitor não sabe as unidades do projeto: o limite vai nas duas.
+const ACIMA_DO_LIMITE = `Alturas acima de ${ALTURA_MAX} m (${(ALTURA_MAX / 0.3048).toLocaleString('pt-BR', { maximumFractionDigits: 2, useGrouping: false })} pés)`;
 
 export const anel = (p: Posicao[]) => (p.length > 1 && p[0][0] === p.at(-1)![0] && p[0][1] === p.at(-1)![1] ? p.slice(0, -1) : p);
 export const vertices = (l: { pontos: unknown[]; furos?: unknown[][] }) => l.pontos.length + (l.furos?.reduce((s, f) => s + f.length, 0) ?? 0);
@@ -20,17 +22,18 @@ export const decodificarUrl = (t: string) => t.replace(/(?:%[0-9a-f]{2})+/gi, (t
 // Nomes usuais da altura de uma construção. "building_h" é "building_height" cortado nos 10 caracteres do DBF.
 const CHAVES_ALTURA = ['height', 'altura', 'alt_pred', 'building_height', 'building:height', 'height_m', 'altura_m', 'bldg_height', 'bld_height', 'buildingheight', 'building_h'];
 
-/** Altura em metros tirada dos atributos, ou undefined se não houver um valor plausível. */
-export function alturaDe(atributos: Record<string, string> | undefined): number | undefined {
-  if (!atributos) return undefined;
+/** Os números achados nos atributos de altura, na ordem de preferência dos nomes. */
+function alturasEm(atributos: Record<string, string> | undefined): number[] {
+  if (!atributos) return [];
   const porNome = new Map(Object.entries(atributos).map(([k, v]) => [k.toLowerCase(), v]));
-  for (const chave of CHAVES_ALTURA) {
+  return CHAVES_ALTURA.map((chave) => {
     const m = /^(\d{1,9}(?:[.,]\d{0,20})?(?:e[+-]?\d{1,3})?)\s?m?$/i.exec(porNome.get(chave)?.trim() ?? '');
-    const n = m ? Number(m[1].replace(',', '.')) : NaN;
-    if (alturaValida(n)) return n;
-  }
-  return undefined;
+    return m ? Number(m[1].replace(',', '.')) : NaN;
+  });
 }
+
+/** Altura em metros tirada dos atributos, ou undefined se não houver um valor plausível. */
+export const alturaDe = (atributos: Record<string, string> | undefined): number | undefined => alturasEm(atributos).find(alturaValida);
 
 const ENTIDADES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 export const decodificar = (t: string) => t.replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|\w{2,6});/gi, (tudo, e: string) => {
@@ -120,9 +123,15 @@ export class Montagem {
         atributos = Object.fromEntries(todos.slice(0, MAX_ATRIBUTOS).map(([k, v]) => [k.slice(0, MAX_CHAVE), v.slice(0, MAX_VALOR)]));
       }
     }
-    const altura = l.tipo === 'poligono' ? l.altura ?? alturaDe(atributos) : undefined;
+    // A altura do próprio arquivo pode passar do limite; a dos atributos ainda pode servir.
+    const { altura: propria, ...resto } = l;
+    const altura = l.tipo === 'poligono' ? (alturaValida(propria) ? propria : alturaDe(atributos)) : undefined;
+    if (l.tipo === 'poligono' && altura === undefined) {
+      if (alturasEm(atributos).some((n) => n > ALTURA_MAX)) this.falta(`${ACIMA_DO_LIMITE} (o polígono entrou sem volume; o valor continua nos atributos)`);
+      else if (propria !== undefined && propria > ALTURA_MAX) this.falta(`${ACIMA_DO_LIMITE} (o polígono entrou sem volume)`);
+    }
     this.c.lugares.push({
-      ...l, id: crypto.randomUUID(), nome: l.nome.slice(0, 120).trim() || 'Lugar sem nome',
+      ...resto, id: crypto.randomUUID(), nome: l.nome.slice(0, 120).trim() || 'Lugar sem nome',
       ...(atributos && { atributos }), ...(altura !== undefined && { altura }),
     });
   }

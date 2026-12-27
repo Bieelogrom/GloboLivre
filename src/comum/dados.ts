@@ -7,7 +7,7 @@ import { normalizarLon, porEpsg, porNome, semConversao, SistemaDesconhecido, typ
 import { ehSqlite, lerGeopackage, type SqlJsStatic } from './geopackage.ts';
 import { AVISO_TAB, ehMif, ehTab, lerMif } from './mapinfo.ts';
 import { anel, COR, decodificar, decodificarUrl, htmlParaTexto, Montagem, type Conteudo } from './montagem.ts';
-import { alturaValida, type Ligacao, type Lugar, type Pasta, type Posicao, type TipoLugar } from './projeto.ts';
+import { type Ligacao, type Lugar, type Pasta, type Posicao, type TipoLugar } from './projeto.ts';
 import { ehShp, lerShapefile } from './shapefile.ts';
 import { adicionar } from './vetores.ts';
 
@@ -179,7 +179,7 @@ class LeitorKml {
       }).filter((r) => r.length > 2);
       const [fora] = aneis(g.outerBoundaryIs);
       // Erguido a partir do chão: é um prédio, e a altitude dos vértices é a altura dele.
-      const predio = txt(g.extrude) === '1' && txt(g.altitudeMode) === 'relativeToGround' && alturaValida(z) ? z : undefined;
+      const predio = txt(g.extrude) === '1' && txt(g.altitudeMode) === 'relativeToGround' && z > 0 ? z : undefined; // o limite é conferido na montagem
       const furos = aneis(g.innerBoundaryIs);
       if (fora) saida.push({ tipo: 'poligono', pontos: fora, ...(furos.length && { furos }), ...(predio !== undefined && { altura: predio }) });
       if (predio === undefined) altura(g);

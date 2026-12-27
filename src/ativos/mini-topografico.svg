@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<!-- Ilustração própria do GloboLivre: mapa topográfico, com curvas de nível e trilha. GPL-3.0-or-later. -->
+<rect width="256" height="256" fill="#cfdcab"/>
+<g stroke="#8c5a3c" stroke-width="2">
+<path fill="#e3dfa9" d="M-4 62C40 40 70 66 112 52s74-30 112-6 22 70 2 92 4 54-30 72-68-4-102 12-66 18-96-6z"/>
+<path fill="#eed59a" d="M26 92c24-26 52-8 82-24s72-26 94 0 2 48-14 68-6 44-40 52-48-10-80 0-58-4-54-32-6-42 12-64z"/>
+<path fill="#e6bd80" d="M70 108c18-18 34-6 56-20s46-12 56 8-12 30-24 48-34 30-58 26-28-10-32-28-10-22 2-34z"/>
+<path fill="#d9a06a" d="M100 118c14-10 24-8 38-18s30-2 28 12-16 18-28 30-32 12-40 2-8-18 2-26z"/>
+<path fill="#f7ead0" d="M122 122c10-8 22-14 26-8s-8 14-16 20-18-4-10-12z"/>
+</g>
+<path fill="none" stroke="#5b86ad" stroke-width="4" stroke-linecap="round" d="M188 164c14 14 8 28 24 40s28 8 48 22"/>
+<path fill="none" stroke="#ff5230" stroke-width="5" stroke-linecap="round" stroke-dasharray="9 9" d="M22 190c28 4 30-32 58-34s18-30 56-36"/>
+<path fill="#2b0f3a" d="m137 103 11 18h-22z"/>
+</svg>

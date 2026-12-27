@@ -1,5 +1,16 @@
 # Novidades do GloboLivre
 
+## 0.2.1 - em preparação
+
+### Novo
+
+- Quando um mapa tenta acessar um aparelho da sua rede, o programa para e pergunta antes. O padrão é bloquear.
+
+### Melhorado
+
+- A tela inicial mostra as miniaturas dos mapas prontos sem baixar nada de servidores de mapa.
+- Altura de prédio: maior que zero e até 1000 metros (3280,84 pés). Um valor fora disso é recusado na ficha.
+
 ## 0.2.0 - 2026-12-27
 
 ### Novo

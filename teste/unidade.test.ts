@@ -6,7 +6,9 @@ import path from 'node:path';
 import test from 'node:test';
 import { aplicar, verificar } from '../electron/atualizacao.ts';
 import { CONFIG_PADRAO, lerConfig } from '../src/comum/config.ts';
-import { metrosPorPixel } from '../src/comum/projeto.ts';
+import { lerDados } from '../src/comum/dados.ts';
+import { Montagem } from '../src/comum/montagem.ts';
+import { definirSeparador, lerAltura, metrosPorPixel, type Unidades } from '../src/comum/projeto.ts';
 import { extrairFrases } from '../src/frases.ts';
 import { medir } from '../src/comum/medidas.ts';
 import { erroUrlMapa, formatarAltura, formatarArea, formatarCoordenadas, formatarDistancia, lerCoordenadas, lerGraus, lerProjeto } from '../src/comum/projeto.ts';
@@ -100,4 +102,54 @@ test('atualiza pelo git sem tocar em trabalho local', async () => {
 });
 test('tamanho do pixel no chão', () => {
   assert.ok(Math.abs(metrosPorPixel(8, 0) - 611.5) < 0.1); assert.ok(Math.abs(metrosPorPixel(12, 60) - 19.1) < 0.1);
+});
+
+test('altura da ficha: o que não pode ser guardado é recusado, nunca perdido (D-132)', () => {
+  definirSeparador('virgula');
+  const erro = (t: string, u: Unidades = 'metrico') => { const r = lerAltura(t, u); assert.ok('erro' in r, t); return r.erro; };
+  const metros = (t: string, u: Unidades = 'metrico') => { const r = lerAltura(t, u); assert.ok(!('erro' in r), t); return r.metros; };
+
+  for (const t of ['1500', '1000,01', '9'.repeat(400)]) assert.equal(erro(t), 'A altura máxima é 1000 m.');
+  for (const t of ['0', '0,0', '-5']) assert.match(erro(t), /^A altura precisa ser maior que zero\./);
+  for (const t of ['dez', '12m', '1e3', '12,', '1 000']) assert.equal(erro(t), 'Digite a altura só com números, como 12,5.');
+  for (const t of ['1.000', '1.000,5']) assert.equal(erro(t), 'Não separe os milhares. Digite, por exemplo, 1000 ou 12,5.');
+  assert.equal(metros(''), undefined);
+  assert.equal(metros(' 1000 '), 1000);
+  assert.equal(metros('12,5'), 12.5);
+  assert.equal(metros('12.5'), 12.5);
+  assert.equal(metros('0.125'), 0.125);
+
+  // Em pés, o máximo mostrado (3280,84) vale 1000 m, e o que a ficha guarda o projeto aceita.
+  for (const u of ['imperial', 'nautico'] as const) {
+    assert.equal(metros('3280,84', u), 1000);
+    assert.equal(erro('3280,85', u), 'A altura máxima é 3280,84 pés.');
+  }
+  definirSeparador('ponto');
+  assert.equal(metros('3280.84', 'imperial'), 1000);
+  assert.equal(erro('1,000'), 'Não separe os milhares. Digite, por exemplo, 1000 ou 12.5.');
+  assert.equal(metros('12,5'), 12.5);
+  definirSeparador('virgula');
+});
+
+test('importação avisa a altura acima do limite (D-132)', () => {
+  const m = new Montagem();
+  const poligono = (atributos: Record<string, string>) => m.lugar({ tipo: 'poligono', nome: 'a', descricao: '', cor: '#FF5230', visivel: true, pasta: null, pontos: [[0, 0], [1, 0], [1, 1]], atributos });
+  poligono({ height: '1500' });
+  poligono({ altura: '2000,5 m' });
+  poligono({ height: '1500', altura: '10' }); // há um valor que serve: ergue e não avisa
+  poligono({ height: 'alto' });
+  const c = m.fim('x');
+  assert.deepEqual(c.lugares.map((l) => l.altura), [undefined, undefined, 10, undefined]);
+  assert.deepEqual(c.avisos, ['Alturas acima de 1000 m (3280,84 pés) (o polígono entrou sem volume; o valor continua nos atributos) (2)']);
+
+  const kml = `<kml><Placemark><Polygon><extrude>1</extrude><altitudeMode>relativeToGround</altitudeMode><outerBoundaryIs><LinearRing>
+    <coordinates>0,0,1500 1,0,1500 1,1,1500 0,0,1500</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark></kml>`;
+  const k = lerDados(new TextEncoder().encode(kml), 'x.kml');
+  assert.equal(k.lugares[0].altura, undefined);
+  assert.deepEqual(k.avisos, ['Alturas acima de 1000 m (3280,84 pés) (o polígono entrou sem volume)']);
+
+  // O atributo traz um valor que serve: o polígono é erguido com ele, e não há o que avisar.
+  const comAtributo = lerDados(new TextEncoder().encode(kml.replace('<Polygon>', '<ExtendedData><Data name="height"><value>20</value></Data></ExtendedData><Polygon>')), 'x.kml');
+  assert.equal(comAtributo.lugares[0].altura, 20);
+  assert.deepEqual(comAtributo.avisos, []);
 });

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<!-- Ilustração própria do GloboLivre: mapa de ruas. GPL-3.0-or-later. -->
+<rect width="256" height="256" fill="#ecdcc0"/>
+<path fill="#a9c28b" d="M30 98h52v38H30zM168 160h56v44h-56z"/>
+<path fill="none" stroke="#7fa9c9" stroke-width="17" d="M196-10c-24 46 18 74-2 112s14 70 66 76"/>
+<g fill="none" stroke="#fffaf0" stroke-width="7">
+<path d="M0 58h256M0 94h256M0 140h256M0 178h256M0 214h256"/>
+<path d="M26 0v256M86 0v256M124 0v256M164 0v256M230 0v256"/>
+</g>
+<g fill="none" stroke-linecap="round">
+<path stroke="#2b0f3a" stroke-width="15" d="M-10 196C60 168 92 128 140 112S222 80 266 50"/>
+<path stroke="#ffb915" stroke-width="10" d="M-10 196C60 168 92 128 140 112S222 80 266 50"/>
+<path stroke="#ff5230" stroke-width="8" d="M106-10v276"/>
+</g>
+<path fill="#ff5230" stroke="#2b0f3a" stroke-width="3" d="M145 137c-8-12-14-18-14-26a14 14 0 1 1 28 0c0 8-6 14-14 26z"/>
+<circle cx="145" cy="111" r="5" fill="#fff3dc"/>
+</svg>

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { Confianca, MAX_ARQUIVO, MAX_ENDERECOS, MAX_PROJETOS } from '../electron/confianca.ts';
-import { ehLocal as ehLocalPrincipal } from '../electron/enderecos.ts';
+import { ehLocal as ehLocalPrincipal, podeSeguir } from '../electron/enderecos.ts';
 import { ehLocal, enderecosLocais, semSegredo, temSegredo } from '../src/comum/enderecos.ts';
 import { erroUrlMapa, lerProjeto } from '../src/comum/projeto.ts';
 
@@ -107,3 +107,38 @@ test('o arquivo de permissões tem limite', () => pasta(async (arquivo) => {
   for (const p of ['g1', 'g2', 'g3']) await c.permitir(p, Array.from({ length: MAX_ENDERECOS }, (_, i) => `${i}${'x'.repeat(1900)}`));
   assert.ok((await stat(arquivo)).size <= MAX_ARQUIVO);
 }));
+
+test('endereço longo demais é recusado, nunca cortado', () => {
+  const base = 'http://192.168.0.5/{z}/{x}/{y}.png?a=';
+  // O espaço cai na posição 2000: cortado ali, o endereço mudaria de novo na leitura seguinte.
+  const url = base + 'a'.repeat(1999 - base.length) + ' b';
+  assert.throws(() => projeto([url]), /longo demais/);
+  assert.throws(() => projeto([], [url]), /longo demais/);
+  assert.match(erroUrlMapa(url)!, /longo demais/);
+  assert.equal(projeto([base + 'a'.repeat(2000 - base.length)]).mapas[0].url.length, 2000);
+});
+
+test('ler o projeto duas vezes dá o mesmo resultado', () => {
+  // Espaços Unicode, controles e pares substitutos, inclusive sozinhos, em volta de cada limite de tamanho.
+  const estranhos = [' ', '\t', '\n', '\u00a0', '\u2028', '\u3000', '\ufeff', '\u0085', '\u180e', '\u200b', '\u0000', '\u001f', '\u007f', '😀', '\ud800', '\udc00'];
+  for (const e of estranhos) for (const max of [70, 80, 120, 200, 300, 2000, 5000]) for (const antes of [max - 3, max - 2, max - 1, max]) {
+    const t = `${e}${'a'.repeat(antes)}${e}${e}b${e}`;
+    const url = `${e}http://x.org/{z}/{x}/{y}.png?q=${e}${'a'.repeat(Math.max(0, antes - 40))}${e}`;
+    let um;
+    try {
+      um = lerProjeto({
+        formato: 'globolivre-projeto', versao: 2, nome: t, mapas: [{ id: t, nome: t, credito: t, url }, { id: t, url }],
+        pastas: [{ id: t, nome: t }, { id: 'f', pai: t }], lugares: [{ id: t, nome: t, descricao: t, pasta: t, pontos: [[0, 0]], atributos: { [t]: t } }],
+        ligacoes: [{ id: t, nome: t, url }],
+      });
+    } catch (erro) { assert.match((erro as Error).message, /longo demais|precisa/); continue; }
+    const dois = lerProjeto(JSON.parse(JSON.stringify(um)));
+    assert.deepEqual(dois, um, `${JSON.stringify(e)} ${max} ${antes}`);
+    assert.deepEqual(lerProjeto(dois), um);
+  }
+});
+
+test('IPv4 dentro de IPv6 também não passa nos downloads', () => {
+  for (const u of ['http://[64:ff9b::a00:1]/a.kml', 'http://[2002:c0a8:1::1]/a.kml', 'http://[::ffff:192.168.0.1]/a.kml'])
+    assert.equal(podeSeguir(u, 'https://x.org/a.kml'), false, u);
+});

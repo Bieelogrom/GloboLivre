@@ -25,6 +25,9 @@ export interface Api {
   escolherDados(): Promise<ArquivoEscolhido | null>;
   /** `origem` é o endereço do arquivo que apontou para este; null quando foi digitado pela pessoa. */
   baixar(url: string, origem: string | null): Promise<{ url: string; bytes: ArrayBuffer }>;
+  /** Endereços do projeto aberto cujos pedidos foram barrados por irem à rede local. */
+  barrados(): Promise<string[]>;
+  aoBarrar(f: (urls: string[]) => void): () => void;
   aoFechar(salvarAgora: () => Promise<void>): () => void;
 }
 declare global { interface Window { globolivre: Api } }
