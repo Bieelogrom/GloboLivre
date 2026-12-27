@@ -5,7 +5,7 @@ import {
 } from 'cesium';
 import { creditoDe, doCatalogo } from './comum/catalogo';
 import { semAntipodas } from './comum/medidas';
-import type { Camera, Lugar, Mapa, Posicao } from './comum/projeto';
+import { mesmaVista, type Camera, type Lugar, type Mapa, type Posicao } from './comum/projeto';
 import { alturaDoChao, criarRelevo, relevoDisponivel } from './relevo';
 
 // Não usamos o serviço Cesium ion, então o crédito é só para o motor.
@@ -53,6 +53,7 @@ export class GloboVivo {
   private comRelevo = false;
   private querRelevo = false;
   private quadro = 0;
+  private relogio: ReturnType<typeof setInterval>;
   private mouse: Cartesian2 | null = null;
   private desenhados = new Map<string, Lugar>();
   private comNome = new Set<string>();
@@ -83,10 +84,15 @@ export class GloboVivo {
     camera.percentageChanged = 0.01;
     const vista = () => avisos.vista(camera.positionCartographic.height, CMath.toDegrees(camera.heading), CMath.toDegrees(camera.positionCartographic.latitude));
     camera.changed.addEventListener(vista);
-    camera.moveEnd.addEventListener(() => {
-      vista();
-      avisos.camera(this.camera());
-    });
+    let anterior = this.camera(), avisada = anterior;
+    const parou = () => { avisada = this.camera(); vista(); avisos.camera(avisada); this.atualizarPonteiro(); this.nomearVisiveis(); };
+    camera.moveEnd.addEventListener(parou);
+    // O motor só avisa que a câmera parou se ela ficar idêntica por meio segundo; um tremor invisível adia isso sem fim.
+    this.relogio = setInterval(() => {
+      const c = this.camera();
+      if (mesmaVista(c, anterior) && !mesmaVista(c, avisada)) parou();
+      anterior = c;
+    }, 700);
     avisos.vista(inicial.altura, inicial.direcao, inicial.lat);
     this.entrada = new ScreenSpaceEventHandler(scene.canvas);
     this.entrada.setInputAction((m: { endPosition: Cartesian2 }) => {
@@ -103,8 +109,7 @@ export class GloboVivo {
       if (id instanceof Entity && this.desenhados.has(id.id)) avisos.lugar(id.id);
     }, ScreenSpaceEventType.LEFT_CLICK);
     this.entrada.setInputAction(() => { if (this.desenhando) avisos.fimDoDesenho(); }, ScreenSpaceEventType.LEFT_DOUBLE_CLICK);
-    // Com o mouse parado, o lugar sob ele muda quando a câmera anda ou o relevo termina de carregar.
-    camera.moveEnd.addEventListener(() => { this.atualizarPonteiro(); this.nomearVisiveis(); });
+    // Com o mouse parado, o lugar sob ele muda quando a câmera anda (ver `parou`) ou o relevo termina de carregar.
     scene.globe.tileLoadProgressEvent.addEventListener((faltam: number) => { if (faltam === 0) this.atualizarPonteiro(); });
     this.ouvirBotaoDireito(scene.canvas);
   }
@@ -489,6 +494,7 @@ export class GloboVivo {
     this.desligar();
     cancelAnimationFrame(this.quadroMostrar);
     this.vigia?.();
+    clearInterval(this.relogio);
     cancelAnimationFrame(this.quadro);
     this.entrada.destroy();
     this.widget.destroy();

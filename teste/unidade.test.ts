@@ -11,7 +11,7 @@ import { Montagem } from '../src/comum/montagem.ts';
 import { definirSeparador, lerAltura, metrosPorPixel, type Unidades } from '../src/comum/projeto.ts';
 import { extrairFrases } from '../src/frases.ts';
 import { medir } from '../src/comum/medidas.ts';
-import { erroUrlMapa, formatarAltura, formatarArea, formatarCoordenadas, formatarDistancia, lerCoordenadas, lerGraus, lerProjeto } from '../src/comum/projeto.ts';
+import { erroUrlMapa, formatarAltura, formatarArea, formatarCoordenadas, formatarDistancia, lerCoordenadas, lerGraus, lerProjeto, mesmaVista } from '../src/comum/projeto.ts';
 
 const mapa = { id: 'a', nome: 'A', url: 'https://x.org/{z}/{x}/{y}.png', credito: '', nivelMax: 19, alfa: 1, visivel: true };
 const base = { formato: 'globolivre-projeto', versao: 1, nome: 'P', mapas: [mapa], camera: {} };
@@ -152,4 +152,10 @@ test('importação avisa a altura acima do limite (D-132)', () => {
   const comAtributo = lerDados(new TextEncoder().encode(kml.replace('<Polygon>', '<ExtendedData><Data name="height"><value>20</value></Data></ExtendedData><Polygon>')), 'x.kml');
   assert.equal(comAtributo.lugares[0].altura, 20);
   assert.deepEqual(comAtributo.avisos, []);
+});
+
+test('mesma vista: tremor invisível não conta; 0° e 360° são a mesma direção', () => {
+  const c = { lon: -46.6, lat: -23.5, altura: 6000, direcao: 0, inclinacao: -90 };
+  assert.ok(mesmaVista(c, { ...c, lat: c.lat + 1e-9, altura: 6000.001, direcao: 359.9999 }));
+  for (const d of [{ lat: -23.4999 }, { lon: -46.5999 }, { altura: 6010 }, { direcao: 1 }, { inclinacao: -89 }]) assert.ok(!mesmaVista(c, { ...c, ...d }), JSON.stringify(d));
 });

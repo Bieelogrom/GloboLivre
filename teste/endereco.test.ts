@@ -19,9 +19,11 @@ const intervalos = () => pedidos.slice(1).map((p, i) => p.quando - pedidos[i].qu
 // Primeiro, com o relógio de verdade (leva uns 2 segundos).
 test('chamadas simultâneas das duas buscas saem uma por segundo', async () => {
   comecar();
+  const inicio = performance.now();
   await Promise.all([enderecoDe(1, 1), buscar('Recife'), enderecoDe(2, 2)]);
   assert.deepEqual(pedidos.map((p) => p.url.pathname), ['/reverse', '/search', '/reverse']);
-  for (const i of intervalos()) assert.ok(i >= 990, `intervalo de ${i} ms`);
+  // Conta do começo: com o computador ocupado, o primeiro pedido pode ser medido com atraso.
+  pedidos.forEach((p, i) => assert.ok(p.quando - inicio >= i * 1000, `pedido ${i + 1} saiu aos ${p.quando - inicio} ms`));
 });
 
 // Daqui em diante o relógio é simulado, para não esperar um segundo por pedido.

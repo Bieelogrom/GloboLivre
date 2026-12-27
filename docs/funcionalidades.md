@@ -230,6 +230,7 @@ Um formato só conta como pronto depois de testado com um arquivo real, conferin
 | 13.5 | Importar mapa de arquivo local: MBTiles e PMTiles (GeoTIFF está em 5.7) | P2 |
 | 13.6 | Importar fonte de relevo por URL | P2 |
 | 13.7 | Exportar e importar a lista de mapas, para compartilhar | P2 |
+| 13.8 | Catálogo público de mapas da web (NextGIS QMS), com favoritos e fonte, licença e situação de cada mapa | P1 |
 
 A referência são os plugins de mapas web do QGIS. Chaves de API de um mapa ficam fora da lista exportada (13.7).
 

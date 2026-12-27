@@ -138,7 +138,7 @@ export interface Acoes {
 interface Sessao {
   caminho: string;
   doArquivo: Set<string>; // endereços que vieram no arquivo: não foram digitados agora
-  vistos: Set<string>; // endereços acrescentados nesta sessão e já conferidos numa gravação
+  vistos: Set<string>; // endereços acrescentados nesta sessão que já não contam como digitados agora
   permitidos: Set<string>; // servidores, como os demais abaixo
   recusados: Set<string>; // dos endereços retidos ao abrir
   negados: Set<string>; // a pergunta teve "Bloquear", ou já não podia ser feita
@@ -208,10 +208,12 @@ export class Porteiro {
   /**
    * O projeto em `caminho` foi gravado. Só o que a pessoa acrescentou ou mudou nesta sessão conta como digitado.
    * Devolve, desses, os da rede local que podem ter a permissão guardada: nunca os de um servidor bloqueado.
+   * `alheios` estão no projeto mas não foram digitados (vieram do catálogo): sem permissão, mas entram nas barradas.
    */
-  async salvou(caminho: string, urls: string[], locais: string[]): Promise<string[]> {
+  async salvou(caminho: string, urls: string[], locais: string[], alheios: string[] = []): Promise<string[]> {
     const s = this.sessao;
     if (!s || s.caminho !== caminho) return [];
+    for (const u of alheios) if (!s.doArquivo.has(u)) s.vistos.add(u);
     const novos = [...new Set(urls)].filter((u) => !s.doArquivo.has(u) && !s.vistos.has(u));
     const achados = await Promise.all(novos.map(async (u) => {
       const alcances = locais.includes(u) ? ['local'] : await this.alcances(u);

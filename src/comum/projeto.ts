@@ -308,3 +308,10 @@ export function lerGraus(t: string, limite: number): number | null {
   const n = Number(limpo);
   return limpo && Number.isFinite(n) && Math.abs(n) <= limite ? n : null;
 }
+
+/** Verdadeiro quando a diferença entre as duas posições não se percebe na tela. 0° e 360° são a mesma direção. */
+export function mesmaVista(a: Camera, b: Camera): boolean {
+  const giro = Math.abs(a.direcao - b.direcao) % 360;
+  return Math.abs(a.lat - b.lat) < 1e-6 && Math.abs(a.lon - b.lon) < 1e-6 && Math.abs(a.altura / b.altura - 1) < 1e-4
+    && Math.min(giro, 360 - giro) < 0.01 && Math.abs(a.inclinacao - b.inclinacao) < 0.01;
+}

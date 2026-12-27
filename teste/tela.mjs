@@ -36,7 +36,7 @@ try {
   const m = (type, x, y, o = {}) => a.tela.c('Input.dispatchMouseEvent', { type, x, y, ...o });
   await m('mouseMoved', 700, 400); await a.contem(`° `); await a.contem('Elevação');
   console.log('ok  rodapé:', (await a.tela.js(`document.querySelector('.globo > footer').innerText`)).replaceAll('\n', ' | '));
-  await a.clicar('Adicionar mapa'); await a.digitar('dialog[open] [name=url]', 'https://x.org/a.png'); await a.clicar('Adicionar');
+  await a.clicar('Adicionar mapa'); await a.clicar('Colar um endereço'); await a.digitar('dialog[open] [name=url]', 'https://x.org/a.png'); await a.clicar('Adicionar');
   await a.contem('precisa conter');
   await a.digitar('dialog[open] [name=url]', 'https://tile.opentopomap.org/{z}/{x}/{y}.png');
   await a.digitar('dialog[open] [name=nome]', 'Meu topo'); await a.digitar('dialog[open] [name=credito]', '© OpenTopoMap'); await a.digitar('dialog[open] [name=nivel]', '17');

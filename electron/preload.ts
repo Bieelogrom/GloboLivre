@@ -11,6 +11,8 @@ contextBridge.exposeInMainWorld('globolivre', {
   baixar: (url: string, origem: string | null) => ipcRenderer.invoke('baixar', url, origem),
   config: () => ipcRenderer.invoke('config'),
   mudarConfig: (p: unknown) => ipcRenderer.invoke('mudarConfig', p),
+  favoritos: () => ipcRenderer.invoke('favoritos'),
+  guardarFavoritos: (lista: unknown) => ipcRenderer.invoke('guardarFavoritos', lista),
   procurarAtualizacao: () => ipcRenderer.invoke('procurarAtualizacao'),
   aplicarAtualizacao: () => ipcRenderer.invoke('aplicarAtualizacao'),
   abrirPendente: () => ipcRenderer.invoke('abrirPendente'),
@@ -28,6 +30,8 @@ contextBridge.exposeInMainWorld('globolivre', {
     ipcRenderer.on('barrados', ouvir);
     return () => { ipcRenderer.removeListener('barrados', ouvir); };
   },
+  procurarMapas: (texto: string, tipo: string, pagina: number) => ipcRenderer.invoke('procurarMapas', texto, tipo, pagina),
+  detalharMapa: (id: number) => ipcRenderer.invoke('detalharMapa', id),
   aoFechar: (salvarAgora: () => Promise<void>) => {
     const f = () => salvarAgora().then(
       () => ipcRenderer.send('fechar-resposta', true),

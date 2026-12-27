@@ -17,6 +17,8 @@ Cerca de 10 m por pixel: dá para ver bairros, avenidas, plantações e represas
 
 Troque `2025` por `2024` no endereço e na fonte para ver o ano anterior.
 
+O mesmo mapa também pode ser achado pelo catálogo: em **Adicionar mapa > Catálogo na internet**, busque `sentinel`. A licença depende da versão do mapa, então confira a que aparece no detalhe antes de usar.
+
 **Termos:** gratuito para uso pessoal e não comercial, com a atribuição visível (CC BY-NC-SA 4.0). Uso comercial exige
 [licença da EOX](https://cloudless.eox.at/documentation/license). Por isso ele não vem de fábrica no programa.
 

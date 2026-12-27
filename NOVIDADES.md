@@ -1,5 +1,13 @@
 # Novidades do GloboLivre
 
+## 0.3.0 - em preparação
+
+### Novo
+
+- Relatar um problema abre no navegador o formulário do projeto, com a versão do programa já preenchida.
+- Um WMS da NASA colado por endereço volta a mostrar as imagens no globo.
+- Catálogo de mapas da web: em **Adicionar mapa**, busque mapas por nome ou lugar, veja a fonte, a licença e a situação de cada um, e guarde favoritos (até 100). Catálogo: NextGIS QMS.
+
 ## 0.2.1 - 2026-12-27
 
 ### Novo

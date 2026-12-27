@@ -27,7 +27,7 @@ export function pareceWms(url: string): boolean {
   const u = enderecoWeb(url);
   if (!u || /\{z\}|\{bbox-epsg-3857\}/i.test(url)) return false;
   return [...u.searchParams].some(([n, v]) => n.toLowerCase() === 'service' && v.toLowerCase() === 'wms')
-    || /\/(wms|ows)\/?$/i.test(u.pathname) || /wmsserver/i.test(u.pathname);
+    || /\/(wms|ows)(\.(cgi|ashx|aspx|php|exe))?\/?$/i.test(u.pathname) || /wmsserver/i.test(u.pathname);
 }
 
 /** O endereço digitado, com os parâmetros próprios dele (map=, chave) e os pedidos informados. */
@@ -86,8 +86,9 @@ function area(camada: No): CamadaWms['area'] | undefined {
  */
 function formato(oferecidos: string[], c: CamadaWms, opaca: boolean): { tipo: string; transparente: boolean } {
   const tem = (f: string) => oferecidos.includes(f);
-  // Formato do GeoServer: responde JPEG onde a imagem cobre tudo e PNG transparente nas bordas e fora.
-  if (tem('image/vnd.jpeg-png')) return { tipo: 'image/vnd.jpeg-png', transparente: true };
+  // Formato do GeoServer: responde JPEG onde a imagem cobre tudo e PNG transparente nas bordas e fora. Outros programas
+  // o anunciam e recusam (o GIBS, da NASA), por isso só vale com a prévia em OpenLayers, que o GeoServer lista entre os formatos.
+  if (tem('image/vnd.jpeg-png') && oferecidos.some((f) => /^text\/html;\s*subtype=openlayers/.test(f))) return { tipo: 'image/vnd.jpeg-png', transparente: true };
   const imagem = /orto|ortho|imagem|imagery|sat[eé]lit|foto|photo|aerial|(^|[^a-z])rgb([^a-z]|$)/i.test(`${c.nome} ${c.titulo}`);
   const a = c.area;
   const mundoTodo = !!a && a[0] <= -179 && a[1] <= -60 && a[2] >= 179 && a[3] >= 60;

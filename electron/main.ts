@@ -7,6 +7,9 @@ import { pathToFileURL } from 'node:url';
 import { EXTENSAO, lerProjeto, type Aberto } from '../src/comum/projeto';
 import type { Atualizacao, Tema } from '../src/comum/config';
 import { enderecosLocais } from '../src/comum/enderecos';
+import { MAX_CAPACIDADES, PROCURA_CANCELADA } from '../src/comum/catalogo';
+import { Catalogo, consultarPelaRede, DoCatalogo } from './catalogo';
+import { Favoritos } from './favoritos';
 import { carregarProjeto, Configuracao, esperarGravacoes, gravarProjeto, Recentes } from './arquivos';
 import { Confianca } from './confianca';
 import { lerIrmaos } from './irmaos';
@@ -36,6 +39,7 @@ let janela: BrowserWindow | null = null;
 let caminhoAtual: string | null = null;
 let recentes: Recentes;
 let config: Configuracao;
+let favoritos: Favoritos;
 let confianca: Confianca;
 /** Endereços locais do projeto aberto que a pessoa ainda não permitiu: sem resposta ou recusados. */
 let retidos = new Set<string>();
@@ -75,6 +79,23 @@ const porteiro = new Porteiro(
     },
   },
 );
+
+const catalogo = new Catalogo(
+  consultarPelaRede((url, opcoes) => net.fetch(url, opcoes)),
+  async (url) => (await porteiro.locaisPorNome([url], [])).length > 0,
+);
+const doCatalogo = new DoCatalogo();
+let capacidades: AbortController | null = null;
+
+/** Lista de camadas de um WMS do catálogo: um download por vez, o novo cancela o anterior, e com limite menor. */
+function limitesDoCatalogo() {
+  capacidades?.abort(PROCURA_CANCELADA);
+  capacidades = new AbortController();
+  return {
+    cancelar: capacidades.signal, maximo: MAX_CAPACIDADES,
+    excesso: `A lista de camadas deste serviço passa de ${MAX_CAPACIDADES / 1024 / 1024} MB, grande demais para abrir pelo catálogo. Se você tiver o endereço do serviço, use Colar um endereço.`,
+  };
+}
 
 /** Todos os endereços de mapas e dados ligados do projeto. */
 const enderecos = (p: Aberto['projeto']) => [...p.mapas, ...p.ligacoes].map((x) => x.url);
@@ -233,8 +254,9 @@ function registrarCanais() {
     // Se não der para salvar, a pessoa pode decidir ficar: o pedido de abrir outro projeto é esquecido.
     const p = await gravarProjeto(caminho, dados).catch((e) => { pendente = null; throw e; });
     // O que a própria pessoa acrescentou fica permitido; o que veio no projeto continua dependendo da resposta dela.
-    const locais = enderecosLocais(p);
-    await confianca.permitir(caminho, await porteiro.salvou(caminho, enderecos(p), locais)).catch(console.error);
+    const digitaveis = doCatalogo.digitaveis(enderecos(p));
+    const alheios = enderecos(p).filter((u) => !digitaveis.includes(u));
+    await confianca.permitir(caminho, await porteiro.salvou(caminho, digitaveis, enderecosLocais(p), alheios)).catch(console.error);
     if (recentes.ver().find((r) => r.caminho === caminho)?.nome !== p.nome) {
       await recentes.registrar(caminho, p.nome);
       janela?.setTitle(`${p.nome} - GloboLivre`);
@@ -272,10 +294,22 @@ function registrarCanais() {
   });
   atender('baixar', (url: string, origem: string | null) => {
     if (retidos.has(url)) throw new Error('Endereço não permitido.');
-    return baixar(url, origem, (u, anterior) => porteiro.conferirDownload(u, anterior));
+    return baixar(url, origem, (u, anterior) => porteiro.conferirDownload(u, anterior), origem === 'catalogo:' ? limitesDoCatalogo() : {});
+  });
+  atender('procurarMapas', (texto: unknown, tipo: unknown, pagina: unknown) => catalogo.procurar(texto, tipo, pagina));
+  atender('detalharMapa', async (id: unknown) => {
+    const d = await catalogo.detalhar(id);
+    doCatalogo.anotar(d.mapa?.url, d.wms?.url);
+    return d;
   });
   atender('config', () => config.atual);
   atender('mudarConfig', async (p: unknown) => { const t = config.mudar(p); aplicarTema(); await t; });
+  atender('favoritos', () => favoritos.atual);
+  atender('guardarFavoritos', async (lista: unknown) => {
+    const t = favoritos.guardar(lista);
+    doCatalogo.favoritos(favoritos.atual);
+    await t;
+  });
   atender('procurarAtualizacao', () => app.isPackaged ? verificarPublicacao() : verificar(raiz));
   const atualizarPeloGit = umaPorVez(async () => {
     if (!(await podeDescartar('Atualizar agora'))) throw new Error('Atualização cancelada. Nada foi baixado.');
@@ -305,7 +339,7 @@ function cuidarDoFechamento(j: BrowserWindow) {
     aoTerminar = null;
   };
   const liberar = async () => {
-    await esperarGravacoes();
+    await Promise.all([esperarGravacoes(), favoritos.esperar()]);
     if (agendada.existe) {
       if (!(await podeDescartar('Atualizar agora'))) { ficar('Atualização cancelada. Nada foi instalado.'); return; }
       try { await agendada.executar(); }
@@ -405,7 +439,9 @@ else {
     recentes = new Recentes(path.join(app.getPath('userData'), 'recentes.json'));
     config = new Configuracao(path.join(app.getPath('userData'), 'config.json'));
     confianca = new Confianca(path.join(app.getPath('userData'), 'confianca.json'));
-    await Promise.all([recentes.carregar(), config.carregar()]);
+    favoritos = new Favoritos(path.join(app.getPath('userData'), 'favoritos.json'));
+    await Promise.all([recentes.carregar(), config.carregar(), favoritos.carregar()]);
+    doCatalogo.favoritos(favoritos.atual);
     aplicarTema();
     if (app.isPackaged) {
       app.setAppUserModelId('io.github.bieelogrom.globolivre'); // o mesmo do atalho criado pelo instalador

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
@@ -24,8 +25,9 @@ const publicar = (tag: string, asset: object = {}) => {
 };
 
 before(async () => {
-  await new Promise<void>((ok) => servidor.listen(9404, '127.0.0.1', ok));
-  onde = { api: 'http://127.0.0.1:9404/api', downloads: 'http://127.0.0.1:9404/d/' };
+  await new Promise<void>((ok) => servidor.listen(0, '127.0.0.1', ok)); // porta livre: duas baterias podem rodar juntas
+  const base = `http://127.0.0.1:${(servidor.address() as AddressInfo).port}`;
+  onde = { api: `${base}/api`, downloads: `${base}/d/` };
 });
 after(() => { servidor.close(); servidor.closeAllConnections(); rmSync(pasta, { recursive: true, force: true }); });
 

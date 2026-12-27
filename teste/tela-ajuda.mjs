@@ -43,6 +43,10 @@ try {
 
   await a.clicar('Criar projeto'); await a.contem('Altitude da câmera'); await espera(800);
   await f1(); await ate('F1 no globo', aberta); await esc(); assert.equal(await aberta(), false);
+  await js(`window.__open=window.open;window.open=(u)=>{window.__aberto=u;return null};0`); await a.clicar('Ajuda'); // sem abrir o navegador de verdade
+  await js(`[...document.querySelectorAll('.itens button')].find(b=>b.textContent.startsWith('Relatar um problema')).click()`);
+  const relato = new URL(await js(`window.__aberto`)); await js(`window.open=window.__open;0`);
+  assert.equal(relato.host, 'docs.google.com'); assert.equal(relato.searchParams.get('entry.914073988'), JSON.parse(readFileSync('package.json', 'utf8')).version, 'o relato leva a versão do programa');
   await a.clicar('Ajuda'); await js(`[...document.querySelectorAll('.itens button')].find(b=>b.textContent.startsWith('Documentação')).click()`); await ate('menu', aberta);
   await js(`[...document.querySelectorAll('.documentacao nav button')].find(b=>b.textContent==='Medir').click()`); await espera(300);
   const noAlto = (t) => js(`(()=>{const x=document.querySelector('.documentacao .texto'),h=[...x.querySelectorAll('[data-titulo]')].find(h=>h.dataset.titulo===${JSON.stringify(t)});return Math.abs(h.getBoundingClientRect().top-x.getBoundingClientRect().top-8)<3})()`);

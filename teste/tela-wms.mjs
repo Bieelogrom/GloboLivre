@@ -38,7 +38,7 @@ try {
   const no = () => js(`document.querySelector('${D}').innerText`);
   const principal = () => js(`document.querySelector('${D} .acoes .principal').textContent`);
   const enviar = () => js(`document.querySelector('${D} .acoes .principal').click()`);
-  const abrir = async () => { await a.clicar('Adicionar mapa'); await espera(150); };
+  const abrir = async () => { await a.clicar('Adicionar mapa'); await espera(150); await a.clicar('Colar um endereço'); };
   const endereco = (c) => a.digitar(`${D} [name=url]`, `http://127.0.0.1:${porta}/${c}`);
   const fechar = () => js(`document.querySelector('${D}').close()`);
   const radios = () => js(`document.querySelectorAll('${D} [name=camada]').length`);
@@ -71,8 +71,8 @@ try {
   await a.main.js(`(()=>{const e=process.mainModule.require('electron');const j=e.BrowserWindow.getAllWindows()[0];j.unmaximize();j.setSize(940,620)})();0`);
   await js(`document.documentElement.style.setProperty('--f', '1.3')`); await espera(500);
   const cabe = await js(`(()=>{const d=document.querySelector('${D}'),r=d.getBoundingClientRect();return {dentro:r.top>=0&&r.bottom<=innerHeight&&r.right<=innerWidth,lado:d.scrollWidth-d.clientWidth}})()`);
-  assert.deepEqual(cabe, { dentro: true, lado: 0 }); await js(`document.querySelector('${D}').scrollTop=250`); await a.foto('wms-4-muitos-pequena');
-  await js(`document.querySelector('${D}').scrollTop=1e6`); await a.foto('wms-5-muitos-fim');
+  assert.deepEqual(cabe, { dentro: true, lado: 0 }); await js(`document.querySelector('${D} .cat-colar').scrollTop=250`); await a.foto('wms-4-muitos-pequena');
+  await js(`document.querySelector('${D} .cat-colar').scrollTop=1e6`); await a.foto('wms-5-muitos-fim');
   await js(`document.documentElement.style.removeProperty('--f')`);
   console.log('ok  600 mapas em 940x620 com fonte grande');
 
@@ -107,7 +107,7 @@ try {
   await abrir(); await endereco('muitos?service=WMS'); await enviar(); await ate('lista', async () => (await radios()) > 0); assert.ok(!(await no()).includes('mapas demais'));
   await marcar('geoportal:camada_0'); await a.digitar(`${D} [name=nome]`, 'Meu nome'); await espera(100);
   await filtrar('numero 599'); assert.equal(await desligado(), true); assert.ok((await no()).includes('O filtro está escondendo o mapa escolhido.'));
-  await js(`document.querySelector('${D}').scrollTop=1e6`); await a.foto('wms-11-escondido');
+  await js(`document.querySelector('${D} .cat-colar').scrollTop=1e6`); await a.foto('wms-11-escondido');
   await js(`document.querySelector('${D} form').requestSubmit()`); await espera(200); assert.ok(await tem(`${D}[open]`), 'Enter não adiciona o escondido');
   await marcar('geoportal:camada_599'); assert.equal(await desligado(), false); assert.equal(await valor('nome'), 'Meu nome');
   await filtrar(''); assert.equal(await desligado(), false); assert.equal(await radios(), 201, 'o escolhido além do limite continua na lista');

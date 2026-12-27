@@ -7,6 +7,7 @@ import { ESCALAS, type Config } from '../comum/config';
 import { copiar } from '../comum/copiar';
 import { medir } from '../comum/medidas';
 import {
+  mesmaVista,
   coordenadasParaCopiar, descendentes, MAX_LIGACOES, escondidos, formatarAltura, formatarArea, formatarCoordenadas, formatarDistancia, lerAltura, MINIMO,
   type CopiaCoordenadas, type Ligacao, type Lugar, type Mapa, type Pasta, type Posicao, type Projeto, type TipoLugar,
 } from '../comum/projeto';
@@ -25,6 +26,10 @@ import { Menu, type GrupoMenu } from './Menu';
 import { MenuGlobo, type ItemGlobo } from './MenuGlobo';
 import { FORMATOS_COPIA, Opcoes } from './Opcoes';
 import { useAtalhos } from './useAtalhos';
+import { version } from '../../package.json';
+
+/** Formulário de relatos, já com a versão do programa preenchida. */
+const RELATAR = `https://docs.google.com/forms/d/e/1FAIpQLSf5C4d7w_G5gj0notBQvO0Jwiw-pBjzGNsQ4q2OBTLdNf3a2g/viewform?usp=pp_url&entry.914073988=${encodeURIComponent(version)}`;
 
 type Estado = 'salvo' | 'salvando' | 'erro';
 
@@ -173,9 +178,7 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
 
   const guardarCamera = useCallback((camera: Projeto['camera']) => {
     // Ao abrir, o globo avisa que parou na posição já gravada: isso não é uma mudança.
-    const c = atual.current.camera;
-    if (Math.abs(c.lat - camera.lat) < 1e-6 && Math.abs(c.lon - camera.lon) < 1e-6 && Math.abs(c.altura / camera.altura - 1) < 1e-4
-      && Math.abs(c.direcao - camera.direcao) < 0.01 && Math.abs(c.inclinacao - camera.inclinacao) < 0.01) return;
+    if (mesmaVista(atual.current.camera, camera)) return;
     atual.current = { ...atual.current, camera };
     agendar();
   }, [agendar]);
@@ -490,7 +493,7 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
       { nome: 'Configurações do projeto…', acao: () => configuracoes.current?.showModal() }, { nome: 'Configurações do programa…', atalho: tecla('configuracoes'), acao: aoConfigurar }] },
     { nome: 'Ajuda', itens: [
       { nome: 'Documentação', atalho: tecla('documentacao'), devolveFoco: true, acao: () => setDocumentacao(true) }, '-',
-      { nome: 'Mapas de satélite para importar', acao: site('/blob/main/docs/mapas.md') }, { nome: 'Página do projeto', acao: site('') }, { nome: 'Relatar um problema', acao: site('/issues') }] },
+      { nome: 'Mapas de satélite para importar', acao: site('/blob/main/docs/mapas.md') }, { nome: 'Página do projeto', acao: site('') }, { nome: 'Relatar um problema', acao: () => { window.open(RELATAR); } }] },
   ];
 
   return (
@@ -643,7 +646,7 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
           <div className="acoes"><button className="esquerda" onClick={aoConfigurar}>Configurações do programa</button><button className="principal">Concluir</button></div>
         </form>
       </dialog>
-      <AdicionarMapa ref={adicionar} aoAdicionar={adicionarMapa} />
+      <AdicionarMapa ref={adicionar} mapas={projeto.mapas} aoAdicionar={adicionarMapa} />
       {editando && <EditarLugar key={editando.id} lugar={editando} projeto={projeto} novo={!projeto.lugares.some((l) => l.id === editando.id)}
         aoGuardar={guardar} aoRemover={remover} aoCancelar={() => setEditando(null)} />}
       {vendo && <EditarLugar key={vendo.id} lugar={vendo} projeto={projeto} leitura novo={false} aoGuardar={() => {}} aoRemover={() => {}} aoCancelar={() => setVendo(null)} />}

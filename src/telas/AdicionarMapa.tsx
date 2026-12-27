@@ -1,184 +1,295 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { mensagem } from '../api';
-import { CATALOGO, novoMapa } from '../comum/catalogo';
-import { erroUrlMapa, type Mapa } from '../comum/projeto';
-import { pareceWms, type CamadaWms } from '../comum/wms';
-import { abrirWms } from '../wms';
-import { NotaSegredo } from './Avisos';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { api, mensagem } from '../api';
+import { CATALOGO, novoMapa, POR_PAGINA, MAX_PAGINA, type DetalheCatalogo, type ItemCatalogo, type TipoBusca } from '../comum/catalogo';
+import { MAX_FAVORITOS, type Favorito } from '../comum/config';
+import type { Mapa } from '../comum/projeto';
+import type { CamadaWms } from '../comum/wms';
+import { ColarEndereco } from './ColarEndereco';
+import { DetalheMapa, SITUACOES, temLicenca, TIPOS, type Escolhido } from './DetalheMapa';
 
-type Servico = Awaited<ReturnType<typeof abrirWms>>;
-
-// Há serviços com centenas de mapas: a lista mostra uma parte e o filtro alcança o resto.
-const MAXIMO_NA_LISTA = 200;
+// Licença e termos conferidos nas páginas apontadas em `termosUrl` e `licencaUrl`.
+const INFORMADO: Record<string, { tema: string; licenca: string; licencaUrl: string; termosUrl: string }> = {
+  nasa: { tema: 'Satélite', licenca: 'Compartilhamento aberto da NASA, com pedido de crédito', licencaUrl: '', termosUrl: 'https://nasa-gibs.github.io/gibs-api-docs/' },
+  osm: { tema: 'Ruas', licenca: 'Dados: ODbL', licencaUrl: 'https://www.openstreetmap.org/copyright', termosUrl: 'https://operations.osmfoundation.org/policies/tiles/' },
+  topo: { tema: 'Topográfico', licenca: 'CC-BY-SA', licencaUrl: '', termosUrl: 'https://opentopomap.org/about' },
+};
+const PRONTOS: (Favorito & { tema: string })[] = CATALOGO.map((m) => ({
+  nome: m.nome, tipo: 'tms', url: m.url, credito: m.credito, nivelMax: m.nivelMax, fonte: m.credito, descricao: `${m.resumo}.`, area: null, ...INFORMADO[m.chave],
+}));
+const TEMAS = [...new Set(PRONTOS.map((m) => m.tema))];
+const FILTROS: [TipoBusca, string][] = [['todos', 'Todos'], ['tms', 'Por link'], ['wms', 'WMS']];
 const semAcento = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-export function AdicionarMapa({ ref, aoAdicionar }: { ref: React.RefObject<HTMLDialogElement | null>; aoAdicionar(m: Mapa, area?: CamadaWms['area']): void }) {
-  const [erro, setErro] = useState('');
-  const [endereco, setEndereco] = useState('');
-  const [nome, setNome] = useState('');
-  const [credito, setCredito] = useState('');
-  const [nivel, setNivel] = useState('19');
-  const [consultando, setConsultando] = useState(false);
-  const [servico, setServico] = useState<Servico | null>(null);
-  const [escolhida, setEscolhida] = useState<CamadaWms | null>(null);
-  const [filtro, setFiltro] = useState('');
-  const pedido = useRef<AbortController | null>(null);
-  const lista = useRef<HTMLFieldSetElement>(null);
-  // Último texto preenchido sozinho: o que a pessoa mudou não é trocado ao escolher outro mapa.
-  const automatico = useRef({ nome: '', credito: '' });
-  const wms = pareceWms(endereco.trim());
+type Secao = 'colar' | 'prontos' | 'favoritos' | 'internet' | `tema:${string}`;
+/** Uma linha da lista: um mapa guardado no programa (`local`) ou um item do catálogo (`item`). */
+type Entrada = { chave: string; local: Favorito; item?: undefined } | { chave: string; item: ItemCatalogo; local?: undefined };
+interface Busca { texto: string; tipo: TipoBusca; itens: ItemCatalogo[]; pagina: number; total: number; procurando: boolean; erro: string }
 
-  function cancelarConsulta() {
-    pedido.current?.abort();
-    pedido.current = null;
-    setConsultando(false);
-  }
-  useEffect(() => () => pedido.current?.abort(), []); // sair do projeto também cancela
+const local = (m: Favorito): Entrada => ({ chave: m.url, local: m });
+const doItem = (item: ItemCatalogo): Entrada => ({ chave: `catalogo:${item.id}`, item });
 
-  // Leva o foco ao começo da lista, que também a traz para a parte visível do diálogo.
-  useEffect(() => {
-    if (!servico) return;
-    lista.current?.scrollIntoView({ block: 'nearest' });
-    lista.current?.querySelector('input')?.focus({ preventScroll: true });
-  }, [servico]);
+export function AdicionarMapa({ ref, mapas, aoAdicionar }: {
+  ref: React.RefObject<HTMLDialogElement | null>; mapas: Mapa[]; aoAdicionar(m: Mapa, area?: CamadaWms['area']): void;
+}) {
+  const [secao, setSecao] = useState<Secao>('prontos');
+  const [texto, setTexto] = useState('');
+  const [tipo, setTipo] = useState<TipoBusca>('todos');
+  const [favoritos, setFavoritos] = useState<Favorito[]>([]);
+  const [recado, setRecado] = useState('');
+  const [busca, setBusca] = useState<Busca | null>(null);
+  const [escolha, setEscolha] = useState<Entrada | null>(null);
+  const [detalhes, setDetalhes] = useState<Record<number, DetalheCatalogo | string>>({}); // texto: a falha
+  const [tentativa, setTentativa] = useState(0);
+  const [aberto, setAberto] = useState(false); // com uma coluna só: o detalhe no lugar da lista
+  const pedido = useRef(0);
+  const foco = useRef<'titulo' | 'titulo-se-uma-coluna' | 'lista' | null>(null);
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const lista = useRef<HTMLDivElement>(null);
+  const campo = useRef<HTMLInputElement>(null);
 
-  const encontradas = useMemo(() => {
-    const t = semAcento(filtro.trim());
-    return (servico?.camadas ?? []).filter((c) => !t || semAcento(`${c.titulo} ${c.nome} ${c.resumo}`).includes(t));
-  }, [servico, filtro]);
+  useEffect(() => { void api.favoritos().then(setFavoritos).catch(console.error); }, []);
+  useEffect(() => () => { pedido.current++; }, []);
 
-  // O escolhido continua na lista mesmo que o limite de itens o deixasse de fora; só o filtro o esconde.
-  const mostradas = encontradas.slice(0, MAXIMO_NA_LISTA);
-  if (escolhida && encontradas.includes(escolhida) && !mostradas.includes(escolhida)) mostradas.push(escolhida);
-  const escondida = !!escolhida && !encontradas.includes(escolhida);
-  const omitidas = servico?.omitidas ?? 0;
-
-  function escolher(s: Servico, c: CamadaWms) {
-    const antes = automatico.current;
-    const novo = { nome: (c.titulo || c.nome).slice(0, 120), credito: (c.credito || s.credito || s.titulo).slice(0, 300) };
-    automatico.current = novo;
-    setEscolhida(c);
-    setNome((atual) => (!atual || atual === antes.nome ? novo.nome : atual));
-    setCredito((atual) => (!atual || atual === antes.credito ? novo.credito : atual));
-    setErro('');
-  }
-  function esquecerServico() {
-    cancelarConsulta();
-    if (servico) { setNome(''); setCredito(''); }
-    automatico.current = { nome: '', credito: '' };
-    setServico(null);
-    setEscolhida(null);
-    setFiltro('');
-    setErro('');
-  }
-  async function consultar(url: string) {
-    cancelarConsulta();
-    const controle = new AbortController();
-    pedido.current = controle;
-    setConsultando(true);
-    setErro('');
-    try {
-      const s = await abrirWms(url, controle.signal);
-      if (controle.signal.aborted) return;
-      if (!s.camadas.length) throw new Error('Este serviço não oferece mapas que possam ser mostrados.');
-      setServico(s);
-      if (s.camadas.length === 1) escolher(s, s.camadas[0]);
-    } catch (e) {
-      if (!controle.signal.aborted) setErro(mensagem(e));
-    }
-    if (pedido.current === controle) { pedido.current = null; setConsultando(false); }
-  }
-  function limpar() {
-    esquecerServico();
-    setEndereco('');
-    setNome('');
-    setCredito('');
-    setNivel('19');
-  }
-  function enviar(e: FormEvent) {
-    e.preventDefault();
-    const url = endereco.trim();
-    try {
-      let mapa: Mapa;
-      if (wms) {
-        if (!servico) { if (!consultando) void consultar(url); return; }
-        if (!escolhida) { setErro('Escolha um mapa da lista.'); return; }
-        if (escondida) return;
-        mapa = novoMapa({ nome: nome.trim() || (escolhida.titulo || escolhida.nome).slice(0, 120), url: servico.modelo(escolhida), credito: credito.trim(), nivelMax: 21 });
-      } else {
-        const problema = erroUrlMapa(url);
-        if (problema) { setErro(problema); return; }
-        mapa = novoMapa({ nome: nome.trim() || new URL(url).hostname, url, credito: credito.trim(), nivelMax: Number(nivel) });
+  const termo = semAcento(texto.trim());
+  // Na falha da internet, os mapas guardados aparecem todos: é o que sobra para usar.
+  const semFiltro = secao === 'internet' && !!busca?.erro;
+  const passa = (m: Favorito) => (tipo === 'todos' || m.tipo === tipo) && (semFiltro || !termo || semAcento(`${m.nome} ${m.descricao} ${m.fonte}`).includes(termo));
+  // Um mapa pronto guardado como favorito usa os dados atuais do programa.
+  const guardados = favoritos.map((f) => PRONTOS.find((p) => p.url === f.url) ?? f);
+  const locaisVisiveis = secao !== 'internet' || !!busca;
+  const grupos: [string, Entrada[]][] = [];
+  if (locaisVisiveis) {
+    if (!secao.startsWith('tema:')) grupos.push(['Favoritos', guardados.filter(passa).map(local)]);
+    if (secao !== 'favoritos') {
+      for (const tema of TEMAS) {
+        if (secao.startsWith('tema:') && secao !== `tema:${tema}`) continue;
+        grupos.push([tema, PRONTOS.filter((m) => m.tema === tema && (secao.startsWith('tema:') || !favoritos.some((f) => f.url === m.url)) && passa(m)).map(local)]);
       }
-      aoAdicionar(mapa, wms ? escolhida!.area : null);
-      limpar();
-      ref.current?.close();
-    } catch (falha) { setErro(mensagem(falha)); }
+    }
+  }
+  const nosLocais = grupos.reduce((n, [, l]) => n + l.length, 0);
+  // Itens que o programa não abre ficam de fora; o total do catálogo os conta, por isso não é mostrado.
+  const achados = secao === 'internet' && busca ? busca.itens.filter((i) => i.tipo !== 'outro' && (tipo === 'todos' || i.tipo === tipo)) : [];
+  grupos.push(['No catálogo', achados.map(doItem)]);
+  const temMais = !!busca && busca.pagina < MAX_PAGINA && busca.pagina * POR_PAGINA < busca.total;
+
+  // Sem escolha, o primeiro mapa guardado; um item do catálogo só é consultado quando a pessoa o escolhe.
+  const atual = escolha ?? (secao === 'internet' ? null : grupos.flatMap(([, l]) => l)[0] ?? null);
+  const id = atual?.item?.id;
+  const detalhe = id === undefined ? undefined : detalhes[id];
+  const completo = typeof detalhe === 'object' && !!detalhe.mapa;
+
+  useEffect(() => {
+    if (id === undefined || completo) return;
+    // Um instante de espera: passar pela lista com as setas não consulta item por item.
+    const t = setTimeout(() => {
+      // Uma resposta atrasada ou uma falha nunca tiram da tela um detalhe que já veio completo.
+      const guardar = (novo: DetalheCatalogo | string) => setDetalhes((x) => {
+        const antes = x[id];
+        return typeof antes === 'object' && antes.mapa && (typeof novo === 'string' || !novo.mapa) ? x : { ...x, [id]: novo };
+      });
+      // Um pedido novo cancela o anterior: isso não é falha deste mapa.
+      void api.detalharMapa(id).then(guardar, (e) => { const erro = mensagem(e); if (erro !== 'Procura cancelada.') guardar(erro); });
+    }, 200);
+    return () => clearTimeout(t);
+  }, [id, tentativa]);
+
+  useEffect(() => {
+    const onde = foco.current;
+    if (!onde) return;
+    foco.current = null;
+    if (onde === 'lista') (lista.current?.querySelector<HTMLInputElement>('input[name=mapa-catalogo]:checked') ?? campo.current)?.focus();
+    else if (onde === 'titulo' || titulo.current?.parentElement?.querySelector<HTMLElement>('.cat-voltar')?.offsetParent) titulo.current?.focus();
+  });
+
+  function dadosDe(e: Entrada): Favorito | undefined {
+    if (e.local) return e.local;
+    const d = detalhes[e.item.id];
+    if (typeof d !== 'object' || !d.mapa) return;
+    return { ...d.mapa, tipo: d.tipo === 'wms' ? 'wms' : 'tms', fonte: d.fonte, licenca: d.licenca, licencaUrl: d.licencaUrl, termosUrl: d.termosUrl, descricao: d.descricao, area: d.area, id: d.id };
+  }
+  const noProjeto = (url: string) => mapas.some((m) => m.url === url);
+  const ehFavorito = (url: string) => favoritos.some((f) => f.url === url);
+
+  function ir(s: Secao) {
+    setSecao(s);
+    setEscolha(null);
+    setAberto(false);
+    setRecado('');
+  }
+  function escolher(e: Entrada) {
+    setEscolha(e);
+    setRecado('');
+  }
+  function abrirDetalhe(e: Entrada, onde: 'titulo' | 'titulo-se-uma-coluna') {
+    escolher(e);
+    setAberto(true);
+    foco.current = onde;
+  }
+  async function procurar(t: string, filtro: TipoBusca, pagina: number) {
+    const meu = ++pedido.current;
+    const antes = pagina > 1 ? busca?.itens ?? [] : [];
+    setBusca({ texto: t, tipo: filtro, itens: antes, pagina: pagina - 1, total: pagina > 1 ? busca!.total : 0, procurando: true, erro: '' });
+    try {
+      const r = await api.procurarMapas(t, filtro, pagina);
+      if (meu !== pedido.current) return;
+      const vistos = new Set(antes.map((i) => i.id));
+      setBusca({ texto: t, tipo: filtro, itens: [...antes, ...r.itens.filter((i) => !vistos.has(i.id))], pagina, total: r.total, procurando: false, erro: '' });
+    } catch (e) {
+      const erro = mensagem(e);
+      if (meu !== pedido.current || erro === 'Procura cancelada.') return;
+      setBusca((b) => b && { ...b, procurando: false, erro: erro.startsWith('Não foi possível consultar') ? 'Não foi possível falar com o catálogo. Confira a internet.' : erro });
+    }
+  }
+  function buscar() {
+    if (!texto.trim()) return;
+    ir('internet');
+    void procurar(texto.trim(), tipo, 1);
+  }
+  const tentarBusca = () => void procurar(busca!.texto, busca!.tipo, busca!.pagina + 1);
+  function cancelarBusca() {
+    pedido.current++;
+    setBusca(busca?.itens.length ? { ...busca, procurando: false } : null);
+    campo.current?.focus();
   }
 
-  const fechar = () => ref.current?.close();
+  function favoritar(d: Favorito) {
+    const tinha = ehFavorito(d.url);
+    setEscolha(atual); // o detalhe continua neste mapa, mesmo que ele mude de grupo
+    if (!tinha && favoritos.length >= MAX_FAVORITOS) { setRecado(`Cabem até ${MAX_FAVORITOS} favoritos. Retire um para guardar outro.`); return; }
+    const novos = tinha ? favoritos.filter((f) => f.url !== d.url) : [...favoritos, { ...d }];
+    setFavoritos(novos);
+    setRecado('');
+    api.guardarFavoritos(novos).catch((e) => setRecado(`Não foi possível guardar os favoritos: ${mensagem(e)}`));
+  }
+  function adicionar(mapa: Mapa, area?: CamadaWms['area']) {
+    aoAdicionar(mapa, area);
+    ref.current?.close();
+  }
+
+  function tecla(ev: KeyboardEvent, e: Entrada) {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    ev.preventDefault();
+    abrirDetalhe(e, 'titulo');
+  }
+
+  function linha(e: Entrada) {
+    const d = dadosDe(e);
+    const det = e.item && detalhes[e.item.id];
+    const info = e.local ?? (typeof det === 'object' ? det : undefined);
+    const partes = [TIPOS[e.local?.tipo ?? e.item!.tipo]];
+    if (e.item) partes.push(SITUACOES[e.item.situacao]);
+    if (info && !temLicenca(info)) partes.push('Sem licença informada');
+    return (
+      // O clique do mouse abre o detalhe; o que as setas disparam chega com detail 0.
+      <label key={e.chave} className="cat-item" onClick={(ev) => { if (ev.detail > 0) abrirDetalhe(e, 'titulo-se-uma-coluna'); }}>
+        <input type="radio" name="mapa-catalogo" checked={atual?.chave === e.chave} onChange={() => escolher(e)} onKeyDown={(ev) => tecla(ev, e)} />
+        <span>{d && ehFavorito(d.url) ? '★ ' : ''}{e.local?.nome ?? e.item!.nome}
+          <small>{partes.join(' · ')}{d && noProjeto(d.url) && <> · <b>No projeto</b></>}{typeof det === 'object' && !det.mapa && <> · <b>Não abre aqui</b></>}</small></span>
+      </label>
+    );
+  }
+
+  let mapa: Escolhido | null = null;
+  if (atual?.local) {
+    const m = atual.local;
+    const pronto = PRONTOS.some((p) => p.url === m.url);
+    mapa = { nome: m.nome, sub: `${pronto ? 'Mapa pronto' : 'Favorito'} · ${TIPOS[m.tipo]}`, descricao: m.descricao, dados: m, pronto };
+  } else if (atual?.item) {
+    const i = atual.item;
+    mapa = { nome: i.nome, sub: `${TIPOS[i.tipo]} · ${SITUACOES[i.situacao]}, segundo o catálogo`, descricao: typeof detalhe === 'object' ? detalhe.descricao : '',
+      dados: dadosDe(atual), detalhe: typeof detalhe === 'object' ? detalhe : undefined };
+  }
+
+  const contagem = () => {
+    if (secao !== 'internet' || !busca) return '';
+    if (busca.procurando) return 'Procurando no catálogo…';
+    const n = achados.length, quantos = n === 1 ? '1 mapa' : `${n} mapas`;
+    // O texto mudou e a busca não: diz de que busca é o que está na tela.
+    const de = texto.trim() === busca.texto ? '' : `Resultados de “${busca.texto}”. `;
+    if (!n) return de.trim();
+    return de + (temMais ? `Mostrando ${quantos}. Escreva mais para afinar.` : `${quantos} do catálogo.`);
+  };
+  // Só diz que não há nada depois de uma busca feita com o tipo marcado.
+  const vazioNaInternet = secao === 'internet' && !!busca && !busca.procurando && !busca.erro && !achados.length && tipo === busca.tipo;
+  const vazioLocal = secao !== 'internet' && !nosLocais;
+  const botaoColar = <button type="button" className="contorno" onClick={() => ir('colar')}>Colar um endereço</button>;
+  const indice = (s: Secao, nome: string) => <button type="button" aria-current={secao === s ? 'true' : undefined} onClick={() => ir(s)}>{nome}</button>;
+  const fechar = () => ref.current?.close(); // fechar pela janela devolve o foco a quem a abriu
+
   return (
-    <dialog ref={ref} className="adicionar-mapa" aria-label="Adicionar mapa" onClose={cancelarConsulta}>
-      <h2>Adicionar mapa</h2>
-      <div className="prontos">
-        {CATALOGO.map((m) => <button key={m.chave} onClick={() => { aoAdicionar(novoMapa(m)); fechar(); }}>{m.nome}</button>)}
-      </div>
-      <form onSubmit={enviar} noValidate>
-        <h3>Ou cole o endereço de um mapa da web</h3>
-        <label>Endereço
-          <input name="url" value={endereco} spellCheck={false} placeholder="https://servidor/{z}/{x}/{y}.png" aria-describedby="ajuda-endereco"
-            onChange={(e) => { setEndereco(e.target.value); esquecerServico(); }} />
-        </label>
-        <p className="nota" id="ajuda-endereco">Vale um link com {'{z}/{x}/{y}'} ou o endereço de um serviço de mapas WMS, comum em prefeituras e órgãos públicos.</p>
-        <NotaSegredo url={endereco} />
-
-        {servico && <>
-          {servico.camadas.length > 8 && <label>Filtrar mapas
-            <input name="filtro" type="search" value={filtro} spellCheck={false} onChange={(e) => setFiltro(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} />
-          </label>}
-          <fieldset ref={lista}>
-            <legend>{servico.camadas.length === 1 ? 'Mapa do serviço' : 'Escolha um mapa do serviço'}</legend>
-            <div className="camadas">
-              {mostradas.map((c) => (
-                <label key={c.nome}>
-                  <input type="radio" name="camada" checked={escolhida?.nome === c.nome} onChange={() => escolher(servico, c)} />
-                  <span>{c.titulo || c.nome}<small>{c.nome}</small></span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <p className="nota contagem" role="status">
-            {!encontradas.length ? 'Nenhum mapa com esse texto.'
-              : encontradas.length > MAXIMO_NA_LISTA ? `Mostrando ${MAXIMO_NA_LISTA} de ${encontradas.length.toLocaleString('pt-BR')} mapas. Filtre para achar os outros.`
-                : encontradas.length === 1 ? '1 mapa' : `${encontradas.length} mapas`}
-          </p>
-          {omitidas > 0 && <p className="nota contagem">
-            Este serviço tem mapas demais: a lista traz {servico.camadas.length.toLocaleString('pt-BR')} de {(servico.camadas.length + omitidas).toLocaleString('pt-BR')}; {omitidas === 1 ? '1 ficou de fora' : `${omitidas.toLocaleString('pt-BR')} ficaram de fora`}.
-          </p>}
-        </>}
-
-        {(!wms || escolhida) && <>
-          <label>Nome<input name="nome" value={nome} maxLength={120} onChange={(e) => setNome(e.target.value)} /></label>
-          <label>Autor ou fonte<input name="credito" value={credito} maxLength={300} onChange={(e) => setCredito(e.target.value)} /></label>
-        </>}
-        {!wms && <label>Nível máximo de detalhe<input name="nivel" type="number" min="0" max="24" value={nivel} onChange={(e) => setNivel(e.target.value)} /></label>}
-        {servico && (servico.taxas || servico.restricoes) && <div className="condicoes">
-          {servico.taxas && <p><strong>Taxas informadas pelo serviço:</strong> {servico.taxas}</p>}
-          {servico.restricoes && <p><strong>Restrições de uso informadas pelo serviço:</strong> {servico.restricoes}</p>}
-        </div>}
-
-        <p className="erro" role="alert">{erro}</p>
-        {escondida && <p className="nota" id="motivo-adicionar" role="status">O filtro está escondendo o mapa escolhido. Apague o filtro ou escolha outro mapa.</p>}
-        {consultando && <div className="consulta">
-          <p role="status">Consultando o serviço…</p>
-          <button type="button" className="contorno" onClick={() => { cancelarConsulta(); ref.current?.querySelector<HTMLInputElement>('[name=url]')?.focus(); }}>Cancelar consulta</button>
-        </div>}
-        <div className="acoes">
-          <button type="button" onClick={fechar}>Cancelar</button>
-          <button className="principal" disabled={consultando || (!!servico && (!escolhida || escondida))} aria-describedby={escondida ? 'motivo-adicionar' : undefined}>{wms && !servico ? 'Ver mapas do serviço' : 'Adicionar'}</button>
+    <dialog ref={ref} className="janela-dupla catalogo adicionar-mapa" aria-label="Adicionar mapa" onClose={() => { setAberto(false); setRecado(''); if (busca?.procurando) cancelarBusca(); }}
+      // Em um campo de busca, o primeiro Esc só limparia o texto: aqui ele fecha a janela.
+      onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); fechar(); } }}>
+      <header>
+        <h2>Adicionar mapa</h2>
+        <input ref={campo} type="search" name="busca-mapas" aria-label="Buscar mapas" placeholder="Buscar mapas por nome ou lugar" value={texto} maxLength={100} spellCheck={false}
+          onChange={(e) => { setTexto(e.target.value); if (secao === 'colar') ir('prontos'); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); buscar(); } }} />
+        <button type="button" className="contorno" onClick={buscar}>Buscar</button>
+        <button type="button" className="contorno" onClick={fechar}>Fechar</button>
+      </header>
+      <nav aria-label="Grupos de mapas">
+        {indice('colar', 'Colar um endereço')}
+        <hr />
+        {indice('prontos', 'Mapas prontos')}
+        {indice('favoritos', 'Favoritos')}
+        <p className="grupo">Por tema</p>
+        {TEMAS.map((t) => <span key={t} style={{ display: 'contents' }}>{indice(`tema:${t}`, t)}</span>)}
+        <hr />
+        {indice('internet', 'Catálogo na internet')}
+        <p className="credito">Catálogo: <a href="https://qms.nextgis.com/" target="_blank" rel="noreferrer">NextGIS QMS</a></p>
+      </nav>
+      <div className="cat-conteudo">
+        <div className={`cat-duas${aberto ? ' aberto' : ''}`} hidden={secao === 'colar'}>
+          <div className="cat-lista" ref={lista}>
+            <fieldset className="cat-tipo">
+              <legend className="nota">Tipo</legend>
+              <div className="cat-tipos">
+                {FILTROS.map(([v, nome]) => <label key={v}><input type="radio" name="tipo-mapa" value={v} checked={tipo === v} onChange={() => setTipo(v)} />{nome}</label>)}
+              </div>
+            </fieldset>
+            {/* Sempre montada: o leitor de tela só anuncia mudanças em uma área que já estava na tela. */}
+            <p className="nota cat-contagem" role="status">{contagem()}</p>
+            {secao === 'internet' && busca && tipo !== busca.tipo && <p className="nota cat-contagem">Aperte Buscar para procurar com esse tipo.</p>}
+            {grupos.map(([nome, l]) => l.length > 0 && <div key={nome}><h3>{nome}</h3>{l.map(linha)}</div>)}
+            {secao === 'internet' && !busca && <div className="cat-recado">
+              <p>Escreva um nome ou lugar no campo de busca e aperte Buscar.</p>
+              <p className="nota">A busca na internet envia só o texto digitado ao catálogo NextGIS QMS.</p>
+            </div>}
+            {secao === 'internet' && busca?.procurando && <div className="cat-recado"><button type="button" className="contorno" onClick={cancelarBusca}>Cancelar busca</button></div>}
+            {secao === 'internet' && busca?.erro && <div className="cat-recado">
+              <p className="erro" role="alert">{busca.erro}</p>
+              <p>Os mapas prontos e os favoritos continuam na lista.</p>
+              <button type="button" className="contorno" onClick={tentarBusca}>Tentar de novo</button>
+              {botaoColar}
+            </div>}
+            {vazioNaInternet && <div className="cat-recado">
+              <p role="status"><strong>{temMais ? 'Nada para mostrar nesta parte do catálogo.' : 'Nenhum mapa encontrado.'}</strong></p>
+              {!temMais && <><p>Tente outra palavra, mude o tipo ou cole o endereço do mapa.</p>{botaoColar}</>}
+            </div>}
+            {secao === 'internet' && busca && !busca.procurando && !busca.erro && temMais && <button type="button" className="contorno" onClick={tentarBusca}>Mostrar mais</button>}
+            {vazioLocal && (secao === 'favoritos' && !favoritos.length ? <div className="cat-recado">
+              <p><strong>Nenhum favorito ainda.</strong></p>
+              <p>Abra um mapa da lista e escolha Favoritar.</p>
+              <button type="button" className="contorno" onClick={() => ir('prontos')}>Ver mapas prontos</button>
+            </div> : <div className="cat-recado">
+              <p role="status"><strong>Nenhum mapa pronto ou favorito com esse texto e tipo.</strong></p>
+              <p>Aperte Buscar para procurar no catálogo da internet.</p>
+              {botaoColar}
+            </div>)}
+          </div>
+          <section className="cat-detalhe" aria-label="Detalhes do mapa">
+            <DetalheMapa mapa={mapa} carregando={id !== undefined && detalhe === undefined} falha={typeof detalhe === 'string' ? detalhe : ''}
+              noProjeto={!!mapa?.dados && noProjeto(mapa.dados.url)} favorito={!!mapa?.dados && ehFavorito(mapa.dados.url)} recado={recado} titulo={titulo}
+              aoVoltar={() => { setAberto(false); foco.current = 'lista'; }}
+              aoTentar={() => { setDetalhes(({ [id!]: _, ...resto }) => resto); setTentativa((n) => n + 1); }}
+              aoAdicionar={(d) => adicionar(novoMapa(d), d.area)} aoFavoritar={favoritar} />
+          </section>
         </div>
-      </form>
+        <div className="cat-colar" hidden={secao !== 'colar'}>
+          <ColarEndereco janela={ref} aoAdicionar={adicionar} />
+        </div>
+      </div>
     </dialog>
   );
 }

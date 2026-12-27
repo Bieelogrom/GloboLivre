@@ -17,7 +17,7 @@ const arvore = `<Layer><Title>Raiz</Title><CRS>EPSG:4326</CRS><CRS>EPSG:900913</
 </Layer>`;
 
 test('reconhece endereços de WMS', () => {
-  for (const u of ['https://a.org/geoserver/ows', 'https://a.org/wms/', 'http://a.org/cgi?map=/x.map&SERVICE=wms', 'https://a.org/arcgis/services/X/MapServer/WMSServer', 'https://a.org/wms?key=1'])
+  for (const u of ['https://a.org/geoserver/ows', 'https://a.org/wms/', 'http://a.org/cgi?map=/x.map&SERVICE=wms', 'https://a.org/arcgis/services/X/MapServer/WMSServer', 'https://a.org/wms?key=1', 'https://a.org/best/wms.cgi'])
     assert.ok(pareceWms(u), u);
   for (const u of ['https://a.org/{z}/{x}/{y}.png', 'https://a.org/wms?bbox={bbox-epsg-3857}', 'https://a.org/dados.kml', 'ftp://a.org/wms', 'a.org/wms', 'https://a.org/lawms2'])
     assert.ok(!pareceWms(u), u);
@@ -50,7 +50,9 @@ test('escolha do formato da imagem', () => {
   };
   assert.equal(pedido(`<Name>satelite</Name>${caixa(-180, -90, 180, 90)}`), 'image/jpeg');
   assert.equal(pedido(`<Name>ruas</Name>${caixa(-180, -90, 180, 90)}`), 'image/png');
-  assert.equal(pedido(`<Name>orto</Name>${caixa(-47, -24, -45, -23)}`, ['image/png', 'image/vnd.jpeg-png']), 'image/vnd.jpeg-png');
+  // O formato misto só é pedido ao GeoServer, reconhecido pela prévia em OpenLayers que só ele anuncia como formato.
+  assert.equal(pedido(`<Name>orto</Name>${caixa(-47, -24, -45, -23)}`, ['image/png', 'image/vnd.jpeg-png', 'text/html; subtype=openlayers']), 'image/vnd.jpeg-png');
+  assert.equal(pedido(`<Name>orto</Name>${caixa(-47, -24, -45, -23)}`, ['image/png', 'image/vnd.jpeg-png']), 'image/png');
   assert.equal(pedido('<Name>ruas</Name>', ['image/jpeg']), 'image/jpeg');
   assert.equal(pedido(`<Name>ruas</Name>${caixa(-180, -90, 180, 90)}`, ['image/png', 'image/jpeg']), 'image/png');
   const opaca = (area: string) => {
@@ -110,4 +112,29 @@ test('o modelo vale como mapa do projeto, e as proteções de endereço o enxerg
   assert.deepEqual(enderecosLocais(p), [url]);
   assert.ok(!semSegredo(url).includes('segredo123') && semSegredo(url).includes('{bbox-epsg-3857}'));
   assert.match(erroUrlMapa('https://a.org/wms?x=1')!, /\{z\}/);
+});
+
+// Recortes das capacidades que os dois serviços responderam (D-176).
+const recorte = (raiz: string, formatos: string[], camada: string) => `<?xml version="1.0" encoding="UTF-8"?>
+<WMS_Capabilities version="1.3.0" ${raiz} xmlns="http://www.opengis.net/wms">
+<Service><Name>WMS</Name></Service>
+<Capability><Request><GetMap>${formatos.map((f) => `<Format>${f}</Format>`).join('')}</GetMap></Request>
+<Layer><CRS>EPSG:4326</CRS><CRS>EPSG:900913</CRS>${camada}</Layer></Capability></WMS_Capabilities>`;
+
+test('GIBS (NASA) anuncia o formato misto e o recusa: não é pedido a ele', () => {
+  const s = lerCapacidades(recorte('xmlns:ms="http://mapserver.gis.umn.edu/mapserver"',
+    ['image/png', 'image/jpeg', 'application/vnd.google-earth.kml.xml', 'application/vnd.google-earth.kmz', 'image/png; mode=8bit', 'image/vnd.jpeg-png',
+      'image/vnd.jpeg-png8', 'application/x-pdf', 'image/svg+xml', 'image/tiff', 'application/json'],
+    `<Layer queryable="0" opaque="0" cascaded="0"><Name>BlueMarble_NextGeneration</Name><Title>BlueMarble_NextGeneration</Title><CRS>EPSG:3857</CRS>${caixa(-180, -90, 180, 90)}</Layer>`),
+  'https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi');
+  assert.match(s.modelo(s.camadas[0]), /&format=image%2Fpng&transparent=true$/);
+});
+
+test('GeoSampa (GeoServer) continua com o formato misto', () => {
+  const s = lerCapacidades(recorte('updateSequence="995"',
+    ['image/png', 'application/atom+xml', 'application/vnd.google-earth.kmz', 'image/geotiff', 'image/gif', 'image/jpeg', 'image/png; mode=8bit', 'image/vnd.jpeg-png',
+      'image/vnd.jpeg-png8', 'text/html; subtype=openlayers', 'text/html; subtype=openlayers2', 'text/html; subtype=openlayers3'],
+    `<Layer queryable="1"><Name>geoportal:ORTO_RGB_2020</Name><Title>ORTO_RGB_2020</Title>${caixa(-47.47849807885537, -24.193763315491086, -45.773692681083574, -23.13781430354813)}</Layer>`),
+  'https://raster.geosampa.prefeitura.sp.gov.br/geoserver/ows');
+  assert.match(s.modelo(s.camadas[0]), /&format=image%2Fvnd\.jpeg-png&transparent=true$/);
 });

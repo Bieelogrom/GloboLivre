@@ -31,9 +31,9 @@ Na versão instalada, o programa fica na pasta do seu usuário. Não é preciso 
 Onde ficam as coisas:
 
 - **Projetos**: no lugar que você escolheu ao salvar. A janela sugere a pasta Documentos. Os projetos não ficam dentro da pasta do programa.
-- **Configurações, lista de recentes e permissões da rede local**: na pasta de dados do programa, que normalmente é `AppData\Roaming\GloboLivre`.
+- **Configurações, lista de recentes, permissões da rede local e favoritos de mapas**: na pasta de dados do programa, que normalmente é `AppData\Roaming\GloboLivre`. Os favoritos ficam em um arquivo próprio, `favoritos.json`, separado das configurações.
 
-Para desinstalar, abra **Aplicativos** nas configurações do Windows e escolha o GloboLivre. O desinstalador remove o programa, o atalho da área de trabalho e a associação dos arquivos `.globolivre`. Ele mantém as configurações, a lista de recentes, as permissões da rede local e os seus projetos. Também apaga a cópia do instalador guardada para atualizações. Em uma atualização, o atalho da área de trabalho que você criou fica como está.
+Para desinstalar, abra **Aplicativos** nas configurações do Windows e escolha o GloboLivre. O desinstalador remove o programa, o atalho da área de trabalho e a associação dos arquivos `.globolivre`. Ele mantém as configurações, a lista de recentes, as permissões da rede local, os favoritos de mapas e os seus projetos. Também apaga a cópia do instalador guardada para atualizações. Em uma atualização, o atalho da área de trabalho que você criou fica como está.
 
 A versão instalada e a versão pelo código abrem os mesmos arquivos `.globolivre`. Um projeto salvo em uma delas abre na outra.
 
@@ -209,13 +209,29 @@ Se uma parte do mapa não carregar, aparece o aviso **Parte deste mapa não carr
 
 Marque **Relevo 3D** no painel **Mapas**, ou vá em **Ver > Relevo**, para mostrar montanhas e vales. Com o relevo ligado, a barra de baixo também mostra a elevação do ponto sob o mouse. Os dados de altura vêm de um serviço aberto, o Terrain Tiles, hospedado pela Amazon. Se eles não chegarem, o globo fica liso, e o programa tenta de novo sozinho.
 
-### Mapas prontos
+### Adicionar mapa
 
-Em **Adicionar mapa**, ou em **Adicionar > Mapa da web…**, a lista traz três mapas prontos: Satélite (NASA), Ruas (OpenStreetMap) e Topográfico (OpenTopoMap). Um clique adiciona o mapa ao projeto.
+Em **Adicionar mapa**, ou em **Adicionar > Mapa da web…**, abre uma janela com um índice à esquerda. Cada item do índice é uma seção:
 
-### Mapa por endereço
+- **Colar um endereço**: o formulário para colar o endereço de um mapa ou de um serviço WMS. Veja abaixo.
+- **Mapas prontos**: Satélite (NASA), Ruas (OpenStreetMap) e Topográfico (OpenTopoMap). Clicar em um mapa só o escolhe; para adicioná-lo ao projeto, use **Adicionar ao projeto**.
+- **Favoritos**: os mapas que você marcou com **Favoritar**. Os favoritos valem para todos os projetos, e cabem até 100.
+- **Por tema**: uma seção para cada tema dos mapas prontos: Satélite, Ruas e Topográfico.
+- **Catálogo na internet**: a busca em um catálogo público de mapas, o NextGIS QMS. Veja abaixo.
 
-Na mesma janela, em **Ou cole o endereço de um mapa da web**, informe:
+A janela tem uma busca por nome ou lugar. Nas seções de mapas prontos, favoritos e temas, ela filtra a lista. **Buscar**, ou a tecla Enter, em qualquer seção envia o texto ao catálogo na internet e abre a seção **Catálogo na internet** com o resultado. **Fechar** fica no alto da janela.
+
+Clicar em um mapa da lista só o escolhe e abre o detalhe dele: fonte, licença, termos de uso e situação. A situação pode ser **Funcionando**, **Com falhas** ou **Sem informação**, e vem do catálogo, por isso pode estar desatualizada. O botão **Favoritar** guarda o mapa na seção Favoritos. Quem adiciona o mapa ao projeto é o botão **Adicionar ao projeto**, dentro do detalhe. Se o mapa já estiver no projeto, o botão mostra **Já está no projeto**.
+
+Uma licença não informada não quer dizer uso livre. Quando o catálogo não diz como o mapa pode ser usado, o detalhe mostra **Licença não informada**. Antes de usar em trabalho ou publicar imagens, confira com o responsável pelo mapa. A licença também pode mudar com a versão do mapa, então confira a que aparece no detalhe. A licença mostrada no catálogo foi informada por quem cadastrou o mapa: a tela diz **Informada por quem cadastrou o mapa no catálogo.**, e o nome do site de origem aparece ao lado dos links de licença e de termos. Quando o mapa é um serviço WMS do catálogo, o detalhe também mostra as taxas e as restrições de uso que o serviço informa. Ao abrir o mesmo mapa pelos favoritos, essas informações não aparecem.
+
+Alguns mapas do catálogo não abrem no programa. O detalhe diz o motivo. Os mais comuns são: o mapa não informa a projeção dos mapas da web (EPSG:3857); o programa só abre mapas TMS (XYZ) e WMS; o endereço usa um formato que o programa não abre; o endereço leva a chave de acesso de outra pessoa. Serviços de grandes empresas de mapas ficam de fora do catálogo, porque não há confirmação de que o dono permita o uso em outros programas.
+
+Catálogo: NextGIS QMS (qms.nextgis.com). Pelo catálogo, a lista de mapas de um serviço WMS vai até 10 MB. Se for maior, use **Colar um endereço**.
+
+### Colar um endereço
+
+Em **Colar um endereço**, informe:
 
 - **Endereço**: começa com `https://` ou `http://` e tem `{z}`, `{x}` e `{y}`, que o programa troca pela posição de cada pedaço do mapa. Um exemplo é `https://servidor/{z}/{x}/{y}.png`. Também vale o endereço de um serviço WMS. Veja **Serviço WMS**. Um endereço com mais de 2000 caracteres é recusado, com aviso.
 - **Nome**: como o mapa aparece na lista.
@@ -230,7 +246,7 @@ WMS é um padrão para serviços de mapas: o servidor de um órgão ou de uma em
 
 Para adicionar um serviço WMS:
 
-1. Em **Adicionar mapa**, cole o endereço do serviço. Se o botão **Ver mapas do serviço** não aparecer, o programa não reconheceu o endereço como WMS: tente acrescentar `?service=WMS` ao final dele, ou `&service=WMS` se ele já tiver outros parâmetros.
+1. Em **Adicionar mapa**, abra **Colar um endereço** e cole o endereço do serviço. Se o botão **Ver mapas do serviço** não aparecer, o programa não reconheceu o endereço como WMS: tente acrescentar `?service=WMS` ao final dele, ou `&service=WMS` se ele já tiver outros parâmetros.
 2. Clique em **Ver mapas do serviço**. O programa lê a lista de mapas que o serviço oferece. Se houver só um, ele já vem escolhido.
 3. Se houver mais de 8 mapas, use o campo **Filtrar mapas** para achar o que procura. A lista mostra até 200 de uma vez.
 4. Escolha um mapa da lista.
@@ -434,7 +450,7 @@ No menu **Ajuda** estão estas opções:
 - **Documentação**: abre esta ajuda dentro do programa, com índice e busca. Funciona sem internet. Também abre pela tecla **F1**, que pode ser trocada.
 - **Mapas de satélite para importar**: abre no navegador o guia de mapas.
 - **Página do projeto**: abre no navegador a página do GloboLivre.
-- **Relatar um problema**: abre no navegador a página para contar o que aconteceu. Por enquanto, essa página é a do GitHub.
+- **Relatar um problema**: abre no navegador o formulário do projeto, no Google Forms, com a versão do programa já preenchida. Não é preciso entrar em uma conta. O formulário pode pedir um e-mail para resposta.
 
 A Documentação abre dentro do programa, e os outros itens abrem no navegador.
 
@@ -447,13 +463,15 @@ O projeto fica no lugar do computador que você escolheu. O programa não envia 
 ### O que sai do computador
 
 - **Tela inicial**: as miniaturas dos mapas prontos são desenhos que vêm no programa, e não são baixadas de nenhum servidor de mapas. Também saem sozinhas a frase da tela inicial e a procura de atualizações, se essas opções estiverem ligadas.
-- **Mapas**: os servidores de cada mapa que você escolheu (satélite da NASA, OpenStreetMap, OpenTopoMap, ou o endereço que você colou) recebem os pedidos das imagens. Como em qualquer site, eles veem o endereço de rede do seu computador. Em um serviço WMS, a lista de mapas é pedida ao servidor ao clicar em **Ver mapas do serviço**, e as imagens são pedidas quando o mapa aparece no globo.
+- **Catálogo de mapas**: só ao apertar **Buscar** ou Enter, em qualquer seção da janela, o texto digitado vai para o NextGIS QMS (qms.nextgis.com). Ao escolher um mapa da lista, os dados dele são pedidos ao catálogo. Se for um serviço WMS, o programa também pede ao servidor do mapa a lista de camadas. Ao colar o endereço de um mapa comum, o servidor só é contatado depois que você adiciona o mapa.
+- **Mapas**: os servidores de cada mapa que você escolheu, inclusive os adicionados pelo catálogo e pelos favoritos, recebem os pedidos das imagens. Entre os mapas prontos, estão o satélite da NASA, o OpenStreetMap e o OpenTopoMap. Escolher um mapa do catálogo também consulta o nome do servidor dele no DNS, o serviço que converte nomes em endereços de rede. Como em qualquer site, eles veem o endereço de rede do seu computador. Em um serviço WMS, a lista de mapas é pedida ao servidor ao clicar em **Ver mapas do serviço**, e as imagens são pedidas quando o mapa aparece no globo.
 - **Relevo**: quando o relevo está ligado, o programa baixa os dados de altura do Terrain Tiles, hospedado pela Amazon.
 - **Busca por nome**: o texto digitado vai para o Nominatim, um serviço de busca de nomes e endereços do OpenStreetMap. Só as coordenadas em um dos formatos aceitos, listados em **Buscar**, não saem do computador. Qualquer outro texto é tratado como nome e sai.
 - **Copiar endereço**, no menu do botão direito: as coordenadas do ponto vão para o Nominatim, do OpenStreetMap, só quando você escolhe essa opção.
 - **Frase da tela inicial**: o programa pede uma página do Wikiquote (pt.wikiquote.org), no máximo uma vez por semana para cada autor. Para desligar, use a opção **Mostrar uma frase ao abrir**, nas configurações.
 - **Atualizações**: na versão pelo código, o programa consulta o repositório de onde a pasta foi baixada. Na versão instalada, ao abrir (se a opção estiver ligada), o programa só consulta `api.github.com` para ver se há versão nova. O instalador de `github.com` é baixado apenas quando você clica em **Baixar e reiniciar**.
 - **Dados ligados e links de KML**: o programa acessa os endereços que você informou e os links que vêm dentro dos arquivos.
+- **Relatar um problema**: ao abrir o formulário, o navegador faz o pedido ao Google como em qualquer página: o Google recebe o endereço de rede do seu computador e os dados do navegador. A versão do programa vai junto, no endereço do formulário. Nenhum outro dado do programa é enviado antes de você responder.
 - **Menu Ajuda**: os itens do navegador (guia de mapas, página do projeto e relatar um problema) abrem páginas no navegador, e só quando você clica. A Documentação abre dentro do programa, sem internet.
 
 
@@ -488,7 +506,7 @@ O aviso cobre os links. Uma chave escrita no texto de uma descrição de lugar a
 
 ### Onde ficam as configurações
 
-Configurações, lista de recentes e permissões da rede local ficam na pasta de dados do próprio programa, e não dentro dos projetos. No Windows, essa pasta costuma ser `AppData\Roaming\GloboLivre`.
+Configurações, lista de recentes, permissões da rede local e favoritos de mapas ficam na pasta de dados do próprio programa, e não dentro dos projetos. Os favoritos ficam no arquivo `favoritos.json`. Se esse arquivo estiver estragado, o programa guarda uma cópia dele com o nome `favoritos.json.<número>.copia`, na mesma pasta. Essas cópias podem ser apagadas. No Windows, essa pasta costuma ser `AppData\Roaming\GloboLivre`.
 
 ## Atualizações
 

@@ -29,9 +29,9 @@ export const enderecosLocais = (p: Projeto): string[] =>
 
 const OCULTO = '•••';
 /** Palavras que, sozinhas no nome de um parâmetro (api_key, X-Amz-Signature, accessToken), indicam segredo. */
-const PALAVRAS = /^(key|token|secret|password|passwd|pass|pwd|senha|chave|sig|signature|auth|authorization|credential|credentials|jwt)$/;
+const PALAVRAS = /^(appid|tk|key|token|secret|password|passwd|pass|pwd|senha|chave|sig|signature|auth|authorization|credential|credentials|jwt)$/;
 /** As mesmas, coladas em outra palavra (apikey, accesstoken). Só as que não dão falso positivo, como "monkey". */
-const COLADAS = /(token|secret|password|passwd|senha|signature|(api|access|auth|private|client|subscription|app|map)key)$/;
+const COLADAS = /(token|secret|password|passwd|senha|signature|(api|access|auth|private|client|subscription|app|map)key|appid)$/;
 /** Chaves que se reconhecem pelo formato, qualquer que seja o lugar: JWT e outros formatos de prefixo conhecido. */
 const FORMATOS = /(?:[ps]k\.)?eyJ[\w-]{8,}\.[\w-]{8,}(?:\.[\w-]+)?|AIza[\w-]{30,}/g;
 /** Campo do modelo de mapa: é preenchido pelo programa, não é segredo. */

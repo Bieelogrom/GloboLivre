@@ -80,6 +80,7 @@ Para ver fotos de satélite, siga o guia de [mapas para importar](docs/mapas.md)
 - [ ] Interface em inglês
 - [x] Formatos de coordenadas e endereços configuráveis
 - [x] Documentação dentro do programa, pelo menu Ajuda e pela tecla F1, e bloco Novidades na tela inicial
+- [x] Catálogo de mapas da web, com favoritos e detalhes de fonte e licença (catálogo: NextGIS QMS)
 - [x] Menu do botão direito no globo, tamanho da fonte, atalhos configuráveis, marcar e desmarcar lugares, e abrir e fechar pastas
 - [x] Instalador para Windows, testado em um Windows limpo (falta testar a atualização por uma publicação de verdade)
 
@@ -112,7 +113,7 @@ Para testar: `npm test` (regras do projeto) e `npm run test:tela` (abre o progra
 
 ## Como contribuir
 
-Abra uma issue para relatar um problema ou sugerir algo da [lista de funcionalidades](docs/funcionalidades.md).
+Para relatar um problema, use **Ajuda → Relatar um problema** no programa, que abre o formulário do projeto. Para sugerir algo da [lista de funcionalidades](docs/funcionalidades.md), abra uma issue.
 
 > [!IMPORTANT]
 > Não envie código descompilado, shaders, ícones, texturas, textos ou outros arquivos de programas de terceiros. O
