@@ -4,8 +4,9 @@ import {
   UrlTemplateImageryProvider, VerticalOrigin,
 } from 'cesium';
 import { creditoDe, doCatalogo } from './comum/catalogo';
+import { semAntipodas } from './comum/medidas';
 import type { Camera, Lugar, Mapa, Posicao } from './comum/projeto';
-import { criarRelevo } from './relevo';
+import { alturaDoChao, criarRelevo, relevoDisponivel } from './relevo';
 
 // Não usamos o serviço Cesium ion, então o crédito é só para o motor.
 CreditDisplay.cesiumCredit = new Credit('CesiumJS', true);
@@ -41,6 +42,7 @@ export class GloboVivo {
   private entrada: ScreenSpaceEventHandler;
   private camadas = new Map<string, { chave: string; partes: ImageryLayer[] }>();
   private comRelevo = false;
+  private querRelevo = false;
   private quadro = 0;
   private mouse: Cartesian2 | null = null;
   private desenhados = new Map<string, Lugar>();
@@ -49,6 +51,7 @@ export class GloboVivo {
   private fila: Lugar[] = [];
   private muitos = false;
   private quadroFila = 0;
+  private voo = 0;
   private temporarios: Entity[] = [];
   private desenhando = false;
 
@@ -151,11 +154,22 @@ export class GloboVivo {
     return partes;
   }
 
+  /** O globo aparece liso na hora e ganha o relevo quando os primeiros dados chegam: o servidor pode demorar ou estar fora. */
   relevo(sim: boolean) {
-    if (sim === this.comRelevo) return;
-    this.comRelevo = sim;
-    this.widget.scene.terrainProvider = sim ? criarRelevo() : new EllipsoidTerrainProvider();
-    this.widget.scene.requestRender();
+    if (sim === this.querRelevo) return;
+    this.querRelevo = sim;
+    const { scene } = this.widget;
+    if (!sim) { this.comRelevo = false; scene.terrainProvider = new EllipsoidTerrainProvider(); scene.requestRender(); return; }
+    const tentar = async () => {
+      if (!this.querRelevo || this.comRelevo || this.widget.isDestroyed()) return;
+      const chegou = await relevoDisponivel();
+      if (!this.querRelevo || this.comRelevo || this.widget.isDestroyed()) return;
+      if (!chegou) { setTimeout(() => void tentar(), 10_000); return; }
+      this.comRelevo = true;
+      scene.terrainProvider = criarRelevo();
+      this.redesenharPorUmTempo();
+    };
+    void tentar();
   }
 
   zoom(fator: number) {
@@ -177,21 +191,33 @@ export class GloboVivo {
     scene.requestRender();
   }
 
-  voarPara(todos: Posicao[]) {
+  async voarPara(todos: Posicao[]) {
     if (!todos.length) return;
     const passo = Math.ceil(todos.length / 500); // amostra: basta para enquadrar
     const pontos = todos.filter((_, i) => i % passo === 0);
     const { scene, camera } = this.widget;
-    const esfera = BoundingSphere.fromPoints(pontos.map(([lon, lat]) =>
-      Cartesian3.fromDegrees(lon, lat, scene.globe.getHeight(Cartographic.fromDegrees(lon, lat)) ?? 0)));
+    const em = (altura: number) => BoundingSphere.fromPoints(pontos.map(([lon, lat]) => Cartesian3.fromDegrees(lon, lat, altura)));
+    const pedido = ++this.voo;
+    let esfera = em(0);
+    // De perto, mirar no nível do mar deixaria o lugar fora do centro: é preciso saber a altura do chão antes.
+    if (this.comRelevo && esfera.radius < 50_000) {
+      const c = Cartographic.fromCartesian(esfera.center);
+      const altura = await Promise.race([
+        alturaDoChao(CMath.toDegrees(c.longitude), CMath.toDegrees(c.latitude)).catch(() => null),
+        new Promise<null>((ok) => { setTimeout(() => ok(null), 2000); }),
+      ]);
+      if (pedido !== this.voo || this.widget.isDestroyed()) return;
+      esfera = em(altura ?? scene.globe.getHeight(c) ?? 0);
+    }
     camera.flyToBoundingSphere(esfera, {
-      duration: 1.6, offset: new HeadingPitchRange(0, CMath.toRadians(-60), Math.max(7000, esfera.radius * 3)),
+      duration: 1.6, offset: new HeadingPitchRange(0, CMath.toRadians(-60), esfera.radius < 5 ? 7000 : Math.max(500, esfera.radius * 3)),
     });
     scene.requestRender();
   }
 
   voarParaArea([oeste, sul, leste, norte]: [number, number, number, number]) {
-    if (oeste > leste || Math.max(leste - oeste, norte - sul) < 0.03) { this.voarPara([[(oeste + leste) / 2, (sul + norte) / 2]]); return; }
+    if (oeste > leste || Math.max(leste - oeste, norte - sul) < 0.03) { void this.voarPara([[(oeste + leste) / 2, (sul + norte) / 2]]); return; }
+    this.voo++;
     this.widget.camera.flyTo({ destination: Rectangle.fromDegrees(oeste, sul, leste, norte), duration: 1.6 });
     this.widget.scene.requestRender();
   }
@@ -200,6 +226,8 @@ export class GloboVivo {
   lugares(lista: Lugar[], ocultos: ReadonlySet<string>) {
     const { entities } = this.widget;
     const novos = new Map(lista.map((l) => [l.id, l]));
+    // Com prédios, o chão precisa esconder o que fica embaixo dele; sem eles, nada muda no desenho.
+    this.widget.scene.globe.depthTestAgainstTerrain = lista.some((l) => l.altura !== undefined);
     entities.suspendEvents();
     for (const [id, l] of this.desenhados) if (novos.get(id) !== l) { entities.removeById(id); this.desenhados.delete(id); this.comNome.delete(id); }
     this.ocultos = ocultos;
@@ -267,19 +295,29 @@ export class GloboVivo {
 
   private entidade(l: Lugar): Entity.ConstructorOptions {
     const cor = Color.fromCssColorString(l.cor);
-    const posicoes = l.pontos.map(([lon, lat]) => Cartesian3.fromDegrees(lon, lat));
+    const cartesianas = (p: Posicao[]) => p.map(([lon, lat]) => Cartesian3.fromDegrees(lon, lat));
     const comum = { id: l.id };
     if (l.tipo === 'ponto') return {
-      ...comum, position: posicoes[0],
+      ...comum, position: Cartesian3.fromDegrees(...l.pontos[0]),
       billboard: {
         image: alfinete(l.cor), scale: 0.5, verticalOrigin: VerticalOrigin.BOTTOM,
         heightReference: HeightReference.CLAMP_TO_GROUND, disableDepthTestDistance: SEMPRE_A_FRENTE,
       },
     };
-    const linha = l.tipo === 'poligono' ? [...posicoes, posicoes[0]] : posicoes;
+    const fechado = l.tipo === 'poligono';
+    const pontos = semAntipodas(l.pontos, fechado);
+    const linha = cartesianas(fechado ? [...pontos, pontos[0]] : pontos);
+    const contorno = { polyline: { positions: linha, width: 4, material: cor, clampToGround: true } };
+    if (l.tipo !== 'poligono') return { ...comum, ...contorno };
+    const hierarquia = new PolygonHierarchy(cartesianas(pontos), l.furos?.map((f) => new PolygonHierarchy(cartesianas(semAntipodas(f, true)))));
+    if (l.altura === undefined) return { ...comum, ...contorno, polygon: { hierarchy: hierarquia, material: cor.withAlpha(0.35) } };
+    // Prédio: o topo fica na altura dada acima do terreno e as paredes descem até o chão, mesmo em encosta.
     return {
-      ...comum, polyline: { positions: linha, width: 4, material: cor, clampToGround: true },
-      polygon: l.tipo === 'poligono' ? { hierarchy: new PolygonHierarchy(posicoes, l.furos?.map((f) => new PolygonHierarchy(f.map(([lon, lat]) => Cartesian3.fromDegrees(lon, lat))))), material: cor.withAlpha(0.35) } : undefined,
+      ...comum, polygon: {
+        hierarchy: hierarquia, material: cor.withAlpha(0.85), outline: true, outlineColor: cor.darken(0.5, new Color()),
+        height: l.altura, heightReference: HeightReference.RELATIVE_TO_GROUND,
+        extrudedHeight: 0, extrudedHeightReference: HeightReference.CLAMP_TO_GROUND,
+      },
     };
   }
 
@@ -291,13 +329,15 @@ export class GloboVivo {
     this.desenhando = pontos !== null;
     canvas.style.cursor = pontos ? 'crosshair' : '';
     if (pontos?.length) {
-      const pos = pontos.map(([lon, lat]) => Cartesian3.fromDegrees(lon, lat, scene.globe.getHeight(Cartographic.fromDegrees(lon, lat)) ?? 0));
+      const noChao = ([lon, lat]: Posicao) => Cartesian3.fromDegrees(lon, lat, scene.globe.getHeight(Cartographic.fromDegrees(lon, lat)) ?? 0);
+      const pos = pontos.map(noChao);
       const cor = Color.fromCssColorString('#FFB915');
       for (const position of pos) this.temporarios.push(entities.add({
         position, point: { pixelSize: 10, color: cor, outlineColor: Color.fromCssColorString('#2B0F3A'), outlineWidth: 2, disableDepthTestDistance: SEMPRE_A_FRENTE },
       }));
+      const linha = semAntipodas(pontos, fechado && pontos.length > 2).map(noChao);
       if (pos.length > 1) this.temporarios.push(entities.add({
-        polyline: { positions: fechado && pos.length > 2 ? [...pos, pos[0]] : pos, width: 4, material: cor, clampToGround: true },
+        polyline: { positions: fechado && pos.length > 2 ? [...linha, linha[0]] : linha, width: 4, material: cor, clampToGround: true },
       }));
     }
     scene.requestRender();

@@ -37,6 +37,18 @@ function bloco(z: number, x: number, y: number) {
   return p;
 }
 
+/** Baixa o bloco do mundo inteiro, que o globo usaria primeiro e fica guardado para ele. */
+export const relevoDisponivel = () => bloco(0, 0, 0).then(() => true, () => false);
+
+/** Altura do chão direto nos dados: serve para lugares que ainda não estão desenhados na tela. */
+export async function alturaDoChao(lon: number, lat: number): Promise<number> {
+  const n = 2 ** 12;
+  const y = ((1 - Math.asinh(Math.tan((Math.max(-85, Math.min(85, lat)) * Math.PI) / 180)) / Math.PI) / 2) * n;
+  const x = Math.min(n - 1e-6, ((lon + 180) / 360) * n);
+  const h = await bloco(12, Math.floor(x), Math.floor(y));
+  return h[Math.floor((y % 1) * PX) * PX + Math.floor((x % 1) * PX)];
+}
+
 export function criarRelevo() {
   return new CustomHeightmapTerrainProvider({
     width: LADO,

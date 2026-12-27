@@ -11,21 +11,24 @@
     "postinstall": "node node_modules/electron/install.js",
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.electron.json && vite build",
     "start": "npm run build && electron .",
-    "test": "node --test teste/unidade.test.ts teste/dados.test.ts",
-    "test:tela": "npm run build && node teste/tela.mjs && node teste/tela-dados.mjs"
+    "test": "node --test teste/unidade.test.ts teste/dados.test.ts teste/vetores.test.ts teste/robustez.test.ts teste/protecao.test.ts",
+    "test:tela": "npm run build && node teste/tela.mjs && node teste/tela-dados.mjs && node teste/tela-formatos.mjs"
   },
   "dependencies": {
     "cesium": "^1.148.1",
     "fast-xml-parser": "^5.12.2",
     "fflate": "^0.8.4",
     "geographiclib-geodesic": "^2.2.0",
+    "proj4": "^2.23.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "sql.js": "^1.17.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/sql.js": "^1.16.1",
     "electron": "^45.8.2",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"

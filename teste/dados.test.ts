@@ -61,7 +61,7 @@ test('GeoJSON: geometrias, nome, cor e atributos', () => {
 test('avisa em vez de posicionar errado', () => {
   const g = (o: object) => strToU8(JSON.stringify(o));
   assert.throws(() => lerDados(g({ type: 'Point', coordinates: [683000, 7460000] }), 'x'), /outro sistema de coordenadas/);
-  assert.throws(() => lerDados(g({ type: 'FeatureCollection', crs: { properties: { name: 'urn:ogc:def:crs:EPSG::31983' } }, features: [] }), 'x'), /WGS 84/);
+  assert.throws(() => lerDados(g({ type: 'Point', coordinates: [1, 2], crs: { properties: { name: 'urn:ogc:def:crs:EPSG::27700' } } }), 'x'), /não reconhecido/);
   assert.throws(() => lerDados(strToU8('<!DOCTYPE html><html></html>'), 'x'), /página da web/);
   assert.throws(() => lerDados(strToU8('oi'), 'x'), /não reconhecido/); assert.throws(() => lerDados(strToU8('{"a":'), 'x'), /danificado/);
   assert.throws(() => lerDados(strToU8('<gpx></gpx>'), 'x'), /não é um KML/);
@@ -92,7 +92,8 @@ test('projeto: pastas, ligações e projetos antigos', () => {
 });
 test('links dentro de arquivos não alcançam a rede local', () => {
   const fora = 'https://dados.org/a.kml';
-  for (const u of ['http://127.0.0.1/a', 'http://localhost:80/a', 'http://192.168.0.1/', 'http://10.0.0.1/', 'http://[::1]/', 'http://2130706433/', 'http://[::ffff:127.0.0.1]/', 'file:///c/a.kml', 'http://localhost./a']) assert.equal(podeSeguir(u, fora), false, u);
-  assert.ok(podeSeguir('https://outro.org/b.kml', fora)); assert.ok(podeSeguir('http://192.168.0.5/b.kml', 'http://192.168.0.5/a.kml'));
+  for (const u of ['http://127.0.0.1/a', 'http://localhost:80/a', 'http://192.168.0.1/', 'http://10.0.0.1/', 'http://[::1]/', 'http://2130706433/', 'http://[::ffff:127.0.0.1]/', 'file:///c/a.kml', 'http://localhost./a', 'http://roteador/', 'http://100.64.0.1/', 'http://nas.lan/']) assert.equal(podeSeguir(u, fora), false, u);
+  for (const u of ['https://outro.org/b.kml', 'https://data.landfire.gov/a', 'https://www.homedepot.com/a']) assert.ok(podeSeguir(u, fora), u);
+  assert.ok(podeSeguir('http://192.168.0.5/b.kml', 'http://192.168.0.5/a.kml'));
   assert.ok(podeSeguir('http://localhost/a.kml', null)); assert.equal(podeSeguir('http://localhost/a.kml', 'arquivo:'), false);
 });

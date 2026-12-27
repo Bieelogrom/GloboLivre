@@ -15,7 +15,17 @@ export type Posicao = [lon: number, lat: number];
 export interface Lugar {
   id: string; tipo: TipoLugar; nome: string; descricao: string; cor: string; visivel: boolean; pontos: Posicao[];
   pasta: string | null; furos?: Posicao[][]; atributos?: Record<string, string>;
+  /** Altura em metros: o polígono é erguido a partir do chão, como um prédio. */
+  altura?: number;
 }
+/** Limites de um lugar e do projeto. A importação e a tela aplicam os mesmos, para salvar e reabrir dar igual. */
+export const MAX_ATRIBUTOS = 200;
+export const MAX_CHAVE = 200;
+export const MAX_VALOR = 2000;
+export const MAX_LIGACOES = 50;
+export const ALTURA_MAX = 1000; // o prédio mais alto do mundo tem 828 m
+export const alturaValida = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= ALTURA_MAX;
+const MAX_NIVEL_PASTAS = 200;
 export interface Pasta { id: string; nome: string; pai: string | null; visivel: boolean }
 /** Dados que continuam na fonte; o projeto guarda só o endereço. Intervalo em minutos, 0 para não repetir. */
 export interface Ligacao { id: string; nome: string; url: string; intervalo: number; visivel: boolean }
@@ -27,7 +37,8 @@ export interface Projeto {
   relevo: boolean; unidades: Unidades; coordenadas: Coordenadas; camera: Camera;
 }
 export interface Recente { caminho: string; nome: string; aberto: number; existe: boolean }
-export interface Aberto { caminho: string; projeto: Projeto }
+/** `locais`: endereços da rede local que vieram no projeto e a pessoa ainda não permitiu. */
+export interface Aberto { caminho: string; projeto: Projeto; locais?: string[] }
 
 type Bruto = Record<string, unknown>;
 const objeto = (v: unknown): Bruto => {
@@ -52,10 +63,18 @@ export const erroUrlDados = (url: string): string | null => {
   return 'O endereço precisa começar com https:// ou http://.';
 };
 
+function indiceDeFilhos(pastas: Pasta[]) {
+  const filhos = new Map<string | null, string[]>();
+  for (const p of pastas) {
+    const irmaos = filhos.get(p.pai);
+    if (irmaos) irmaos.push(p.id); else filhos.set(p.pai, [p.id]);
+  }
+  return filhos;
+}
+
 /** A pasta e todas as que estão dentro dela. */
 export function descendentes(pastas: Pasta[], id: string): Set<string> {
-  const filhos = new Map<string | null, string[]>();
-  for (const p of pastas) filhos.set(p.pai, [...(filhos.get(p.pai) ?? []), p.id]);
+  const filhos = indiceDeFilhos(pastas);
   const saida = new Set([id]);
   for (const x of saida) for (const f of filhos.get(x) ?? []) saida.add(f);
   return saida;
@@ -63,8 +82,10 @@ export function descendentes(pastas: Pasta[], id: string): Set<string> {
 
 /** Lugares escondidos porque alguma pasta acima deles está desmarcada. */
 export function escondidos(pastas: Pasta[], lugares: Lugar[]): Set<string> {
-  const fora = new Set<string>();
-  for (const p of pastas) if (!p.visivel && !fora.has(p.id)) for (const d of descendentes(pastas, p.id)) fora.add(d);
+  const filhos = indiceDeFilhos(pastas);
+  // Um só conjunto, percorrido enquanto cresce: cada pasta é visitada uma vez.
+  const fora = new Set(pastas.filter((p) => !p.visivel).map((p) => p.id));
+  for (const x of fora) for (const f of filhos.get(x) ?? []) fora.add(f);
   return new Set(fora.size ? lugares.filter((l) => l.pasta && fora.has(l.pasta)).map((l) => l.id) : []);
 }
 
@@ -77,11 +98,26 @@ function lerPastas(v: unknown, unico: (v: unknown, padrao: string) => string): P
     const p = objeto(bruto);
     return { id: unico(p.id, `pasta-${i}`), nome: texto(p.nome, 'Pasta sem nome', 120), pai: typeof p.pai === 'string' ? p.pai : null, visivel: p.visivel !== false };
   });
-  // Pai que não existe ou que daria volta em si mesmo: a pasta sobe para o primeiro nível.
+  // Pai que não existe ou que daria volta em si mesmo: a pasta sobe para o primeiro nível. Cada uma é visitada uma vez.
   const porId = new Map(pastas.map((p) => [p.id, p]));
-  for (const p of pastas) {
-    const vistos = new Set([p.id]);
-    for (let x = p.pai; x !== null; x = porId.get(x)!.pai) if (!porId.has(x) || vistos.has(x)) { p.pai = null; break; } else vistos.add(x);
+  const nivel = new Map<Pasta, number>();
+  for (const inicio of pastas) {
+    const caminho: Pasta[] = [];
+    const noCaminho = new Set<Pasta>();
+    let x: Pasta = inicio;
+    while (!nivel.has(x)) {
+      caminho.push(x);
+      noCaminho.add(x);
+      const pai: Pasta | undefined = x.pai === null ? undefined : porId.get(x.pai);
+      if (!pai || noCaminho.has(pai)) { x.pai = null; break; }
+      x = pai;
+    }
+    for (let i = caminho.length - 1; i >= 0; i--) {
+      const p = caminho[i];
+      let n = p.pai === null ? 0 : nivel.get(porId.get(p.pai)!)! + 1;
+      if (n > MAX_NIVEL_PASTAS) { p.pai = null; n = 0; } // evita estourar a pilha de quem percorre a árvore
+      nivel.set(p, n);
+    }
   }
   return pastas;
 }
@@ -94,9 +130,15 @@ export function lerProjeto(dados: unknown): Projeto {
     throw new Error('Este projeto foi feito em uma versão mais nova do GloboLivre.');
   const c = objeto(d.camera ?? {});
   const ids = new Set<string>();
+  const repetidos = new Map<string, number>();
   const unico = (v: unknown, padrao: string) => {
     let id = texto(v, padrao, 80);
-    while (ids.has(id)) id += '-';
+    if (ids.has(id)) {
+      const base = id.slice(0, 70);
+      let n = repetidos.get(base) ?? 0;
+      do id = `${base}~${++n}`; while (ids.has(id));
+      repetidos.set(base, n);
+    }
     ids.add(id);
     return id;
   };
@@ -117,17 +159,18 @@ export function lerProjeto(dados: unknown): Projeto {
     const tipo = opcao(l.tipo, ['ponto', 'caminho', 'poligono'], 'ponto');
     const pontos = posicoes(l.pontos);
     const furos = tipo === 'poligono' && Array.isArray(l.furos) ? l.furos.map(posicoes).filter((f) => f.length > 2) : [];
-    const atributos = Object.entries(l.atributos && typeof l.atributos === 'object' ? l.atributos : {}).slice(0, 200)
-      .map(([k, x]) => [k.slice(0, 200), String(x).slice(0, 2000)]);
+    const atributos = Object.entries(l.atributos && typeof l.atributos === 'object' ? l.atributos : {}).slice(0, MAX_ATRIBUTOS)
+      .map(([k, x]) => [k.slice(0, MAX_CHAVE), String(x).slice(0, MAX_VALOR)]);
     if (pontos.length < MINIMO[tipo]) throw new Error(`Lugar ${i + 1}: faltam coordenadas válidas.`);
     return {
       id: unico(l.id, `lugar-${i}`), tipo, pontos, nome: texto(l.nome, 'Lugar sem nome', 120), descricao: texto(l.descricao, '', 5000),
       cor: typeof l.cor === 'string' && /^#[0-9a-f]{6}$/i.test(l.cor) ? l.cor : '#FF5230', visivel: l.visivel !== false,
       pasta: typeof l.pasta === 'string' && idsPastas.has(l.pasta) ? l.pasta : null,
+      ...(tipo === 'poligono' && alturaValida(l.altura) && { altura: l.altura }),
       ...(furos.length && { furos }), ...(atributos.length && { atributos: Object.fromEntries(atributos) as Record<string, string> }),
     };
   });
-  const ligacoes = (Array.isArray(d.ligacoes) ? d.ligacoes : []).slice(0, 50).map((bruto, i): Ligacao => {
+  const ligacoes = (Array.isArray(d.ligacoes) ? d.ligacoes : []).slice(0, MAX_LIGACOES).map((bruto, i): Ligacao => {
     const l = objeto(bruto);
     const url = texto(l.url, '', 2000);
     const erro = erroUrlDados(url);

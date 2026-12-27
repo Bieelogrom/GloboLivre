@@ -47,7 +47,8 @@ async function conectar(porta, tipo) {
   return { c, js, erros, fechar: () => ws.close() };
 }
 export async function abrirPrograma() {
-  const p = spawn(electron, [`--inspect=${PORTA}`, '.', `--remote-debugging-port=${PORTA + 1}`, `--user-data-dir=${path.join(pasta, 'perfil')}`, '--user-agent=map-viewer-test/0.1'], { stdio: 'ignore' });
+  const p = spawn(electron, [`--inspect=${PORTA}`, '.', `--remote-debugging-port=${PORTA + 1}`, `--user-data-dir=${path.join(pasta, 'perfil')}`, '--user-agent=map-viewer-test/0.1',
+    '--disable-features=CalculateNativeWinOcclusion'], { stdio: 'ignore' });
   const fim = new Promise((ok) => p.on('exit', ok));
   const main = await conectar(PORTA, 'node'), tela = await conectar(PORTA + 1, 'page');
   const el = `process.mainModule.require('electron')`;

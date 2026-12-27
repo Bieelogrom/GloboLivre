@@ -3,12 +3,14 @@
   --ameixa-claro: #43254f;
   /* Superfícies que mudam com o tema; barras em ameixa e botões em coral ficam iguais nos dois. */
   --fundo: var(--creme); --texto: var(--ameixa); --campo: #fff; --realce: #f2ddc0; --linha: #d9c6b0; --borda: #a48a9c; --erro: #a52208; --suave: #6d5470;
+  /* Contorno do foco por teclado: ameixa nas superfícies claras, amarelo nas escuras. */
+  --foco: var(--ameixa);
   color-scheme: light;
   font: 15px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--texto);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --fundo: #1b0926; --texto: var(--creme); --campo: #32173f; --realce: #43254f; --linha: #523a5e; --borda: #8d7098; --erro: #ff9d84; --suave: #c3adc9;
+    --fundo: #1b0926; --texto: var(--creme); --campo: #32173f; --realce: #43254f; --linha: #523a5e; --borda: #8d7098; --erro: #ff9d84; --suave: #c3adc9; --foco: var(--sol);
     color-scheme: dark;
   }
 }
@@ -19,7 +21,9 @@ ul { list-style: none; padding: 0; } fieldset { border: 0; padding: 0; min-width
 button, input, select { font: inherit; color: inherit; }
 button { border: 0; border-radius: 9px; padding: 8px 14px; background: transparent; cursor: pointer; font-weight: 600; }
 button:disabled { opacity: .45; cursor: default; }
-:focus-visible { outline: 3px solid var(--sol); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+.inicio aside, .globo > header, .globo > footer, .controles { --foco: var(--sol); }
+.itens { --foco: var(--texto); } .lateral summary:focus-visible { outline-offset: -3px; }
 .principal { background: var(--coral); color: var(--ameixa); } .principal:hover:enabled { background: #ff6d50; }
 label { display: grid; gap: 5px; font-weight: 600; align-content: start; }
 label input:not([type=radio], [type=checkbox], [type=range]), select {
@@ -74,7 +78,9 @@ input { accent-color: var(--coral); }
 .lateral button:not(.principal):hover:enabled { background: var(--realce); } .lateral .contorno { margin-top: 12px; padding: 6px 12px; }
 .lateral li span { overflow-wrap: anywhere; } .lateral input[type=checkbox] { width: 17px; height: 17px; flex: none; } .mapas { margin-bottom: 6px; }
 .linha { display: flex; align-items: center; gap: 4px; } .lateral .lugares { margin: 0; } .lugares .lugares { margin-left: 14px !important; } .ir { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 5px 6px; text-align: left; font-weight: 500; overflow-wrap: anywhere; }
-.cor { display: grid; flex: none; background: var(--ameixa); border-radius: 7px; padding: 2px; }
+.cor { display: grid; flex: none; background: var(--ameixa); border-radius: 7px; padding: 2px; } .cor.clara { background: var(--creme); }
+/* Em pastas muito aninhadas o nome não encolhe até uma letra por linha: o painel passa a rolar. */
+.lateral .lugares .ir { min-width: 7em; } dialog h2, .aviso { overflow-wrap: anywhere; } .aviso button { white-space: nowrap; }
 .mapas li { padding: 7px 0; } .mapas .marcar, .relevo { font-weight: 500; }
 .mapas .acoes { display: flex; align-items: center; margin-top: 3px; } .mapas .acoes input { flex: 1; min-width: 0; } .mapas .acoes button { padding: 3px 8px; }
 
@@ -97,7 +103,8 @@ textarea { font: inherit; font-weight: 400; color: inherit; padding: 9px 11px; b
 dialog { margin: auto; width: min(480px, 92vw); border: 0; border-radius: 16px; padding: 24px; background: var(--fundo); color: var(--texto); }
 dialog::backdrop { background: rgb(20 5 28 / .6); } dialog form { display: grid; gap: 14px; }
 .prontos { display: grid; gap: 8px; margin: 14px 0 20px; } .prontos button { background: var(--campo); border: 1px solid var(--linha); text-align: left; } .prontos button:hover { border-color: var(--coral); }
-dialog .acoes { display: flex; justify-content: flex-end; gap: 8px; }
+dialog .acoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.enderecos { max-height: 180px; overflow-y: auto; display: grid; gap: 6px; font-size: 13px; overflow-wrap: anywhere; }
 
 .configurar { margin-top: auto; display: flex; align-items: center; gap: 9px; padding: 10px; } .configurar:hover { background: var(--ameixa-claro); }
 .configurar em { margin-left: auto; background: var(--sol); color: var(--ameixa); font-style: normal; font-size: 12px; padding: 2px 9px; border-radius: 9px; }

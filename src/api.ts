@@ -1,19 +1,28 @@
 import type { Atualizacao, Config } from './comum/config';
 import type { Aberto, Projeto, Recente } from './comum/projeto';
 
+export interface ArquivoEscolhido {
+  nome: string; bytes: ArrayBuffer;
+  /** Arquivos de mesmo nome que completam um .shp ou .mif. */
+  extras?: { nome: string; bytes: ArrayBuffer }[];
+}
+
 export interface Api {
   recentes(): Promise<Recente[]>;
   esquecer(caminho: string): Promise<Recente[]>;
   criar(projeto: Projeto): Promise<Aberto | null>;
   abrir(caminho?: string): Promise<Aberto | null>;
-  salvar(projeto: Projeto): Promise<void>;
+  /** `caminho` é o do projeto que se quer gravar: se outro estiver aberto, a gravação é recusada. */
+  salvar(projeto: Projeto, caminho: string): Promise<void>;
   sair(): Promise<void>;
+  /** Guarda a permissão para os endereços que vieram em `Aberto.locais`. */
+  permitirLocais(): Promise<void>;
   config(): Promise<Config>;
   mudarConfig(p: Partial<Config>): Promise<void>;
   procurarAtualizacao(): Promise<Atualizacao>;
   aplicarAtualizacao(): Promise<void>;
   salvarArquivo(bytes: ArrayBuffer | Uint8Array, nome: string, tipo: 'png' | 'kml' | 'kmz'): Promise<string | null>;
-  escolherDados(): Promise<{ nome: string; bytes: ArrayBuffer } | null>;
+  escolherDados(): Promise<ArquivoEscolhido | null>;
   /** `origem` é o endereço do arquivo que apontou para este; null quando foi digitado pela pessoa. */
   baixar(url: string, origem: string | null): Promise<{ url: string; bytes: ArrayBuffer }>;
   aoFechar(salvarAgora: () => Promise<void>): () => void;

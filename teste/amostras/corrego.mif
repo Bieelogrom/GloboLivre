@@ -1,0 +1,12 @@
+Version 300
+Charset "Neutral"
+Delimiter ","
+CoordSys Earth Projection 8, 24, "m", -45, 0, 0.9996, 500000, 10000000
+Columns 1
+  Nome Char(10)
+Data
+
+Point 333000 7394000
+    Symbol (35,0,12)
+Point 333250 7394130
+    Symbol (35,0,12)

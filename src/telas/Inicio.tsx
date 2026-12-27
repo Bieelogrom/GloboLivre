@@ -5,6 +5,7 @@ import { CATALOGO, LOCAIS, novoMapa } from '../comum/catalogo';
 import { erroUrlMapa, lerGraus, VERSAO, type Aberto, type Coordenadas, type Mapa, type Recente, type Unidades } from '../comum/projeto';
 import type { Config } from '../comum/config';
 import { fraseAleatoria, type Frase } from '../frases';
+import { NotaSegredo } from './Avisos';
 import { Icone } from './Icone';
 import { Opcoes } from './Opcoes';
 
@@ -140,6 +141,7 @@ export function Inicio({ config, aoAbrir, aoConfigurar }: { config: Config; aoAb
               </label>
             </div>
           )}
+          {base === 'url' && <NotaSegredo url={url} />}
 
           <div className="grade">
             <label>Local inicial

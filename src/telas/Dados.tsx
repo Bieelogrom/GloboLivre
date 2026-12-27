@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { SISTEMAS, sistemaConhecido } from '../comum/coordenadas';
+import { semSegredo } from '../comum/enderecos';
 import { erroUrlDados, type Ligacao, type Pasta } from '../comum/projeto';
+import { NotaSegredo } from './Avisos';
 
 const INTERVALOS: [number, string][] = [[0, 'Só ao abrir ou quando eu pedir'], [1, 'A cada minuto'], [5, 'A cada 5 minutos'], [15, 'A cada 15 minutos'], [60, 'A cada hora']];
 const useModal = () => {
@@ -32,7 +35,7 @@ export function AdicionarDados({ aoArquivo, aoCopiar, aoLigar, aoFechar }: { aoA
   return (
     <dialog ref={ref} aria-label="Adicionar dados" onClose={aoFechar}>
       <h2>Adicionar dados</h2>
-      <p>KML, KMZ ou GeoJSON.</p>
+      <p>Aceita KML, KMZ, GeoJSON, Shapefile (.shp ou .zip), GeoPackage e MapInfo.</p>
       <div className="prontos"><button onClick={() => { aoFechar(); aoArquivo(); }}>Escolher arquivo do computador…</button></div>
       <form onSubmit={enviar} noValidate>
         <h3>Ou use um endereço</h3>
@@ -42,9 +45,45 @@ export function AdicionarDados({ aoArquivo, aoCopiar, aoLigar, aoFechar }: { aoA
           <label><input type="radio" name="modo" value="copia" checked={modo === 'copia'} onChange={() => setModo('copia')} /><span>Importar uma cópia<small>Vai para o projeto e pode ser editada.</small></span></label>
           <label><input type="radio" name="modo" value="ligado" checked={modo === 'ligado'} onChange={() => setModo('ligado')} /><span>Manter ligado ao endereço<small>Acompanha a fonte. Não pode ser editado.</small></span></label>
         </fieldset>
+        {modo === 'ligado' && <NotaSegredo url={url} />}
         {modo === 'ligado' && <div className="grade dois"><label>Nome<input name="nomeLigacao" value={nome} maxLength={120} onChange={(e) => setNome(e.target.value)} /></label><Intervalo valor={intervalo} mudar={setIntervalo} /></div>}
         <p className="erro" role="alert">{erro}</p>
         <div className="acoes"><button type="button" onClick={aoFechar}>Cancelar</button><button className="principal">{modo === 'copia' ? 'Importar' : 'Ligar'}</button></div>
+      </form>
+    </dialog>
+  );
+}
+
+/** Aparece quando o arquivo não informa o sistema de coordenadas. */
+export function EscolherSistema({ aoConfirmar, aoFechar }: { aoConfirmar(epsg: number): void; aoFechar(): void }) {
+  const ref = useModal();
+  const [escolha, setEscolha] = useState('');
+  const [codigo, setCodigo] = useState('');
+  const [erro, setErro] = useState('');
+  function enviar(e: FormEvent) {
+    e.preventDefault();
+    if (!escolha) { setErro('Escolha um sistema na lista.'); return; }
+    if (escolha !== 'outro') { aoConfirmar(Number(escolha)); return; }
+    const epsg = Number(/^\s*(?:EPSG\s*:?\s*)?(\d+)\s*$/i.exec(codigo)?.[1]);
+    if (!epsg) setErro('Digite só o número do código, como 31983.');
+    else if (!sistemaConhecido(epsg)) setErro(`O GloboLivre não conhece o código EPSG:${epsg}.`);
+    else aoConfirmar(epsg);
+  }
+  return (
+    <dialog ref={ref} aria-label="Sistema de coordenadas" onClose={aoFechar}>
+      <form onSubmit={enviar} noValidate>
+        <h2>Sistema de coordenadas</h2>
+        <p>O arquivo não diz em que sistema de coordenadas está. Sem isso, não dá para pôr os lugares no ponto certo do globo. Se não souber qual é, pergunte a quem criou o arquivo.</p>
+        <label>Sistema
+          <select name="sistema" value={escolha} onChange={(e) => { setEscolha(e.target.value); setErro(''); }}>
+            <option value="" disabled>Escolha…</option>
+            {SISTEMAS.map((s) => <option key={s.epsg} value={s.epsg}>{s.nome.includes(String(s.epsg)) ? s.nome : `${s.nome} (EPSG:${s.epsg})`}</option>)}
+            <option value="outro">Outro código EPSG…</option>
+          </select>
+        </label>
+        {escolha === 'outro' && <label>Código EPSG<input name="epsg" value={codigo} inputMode="numeric" autoFocus spellCheck={false} placeholder="31983" onChange={(e) => { setCodigo(e.target.value); setErro(''); }} /></label>}
+        <p className="erro" role="alert">{erro}</p>
+        <div className="acoes"><button type="button" onClick={aoFechar}>Cancelar</button><button className="principal">Importar</button></div>
       </form>
     </dialog>
   );
@@ -59,7 +98,7 @@ export function EditarLigacao({ ligacao, aoGuardar, aoRemover, aoFechar }: { lig
         <h2>Dados ligados</h2>
         <label>Nome<input name="nome" value={l.nome} maxLength={120} onChange={(e) => setL({ ...l, nome: e.target.value })} /></label>
         <Intervalo valor={l.intervalo} mudar={(intervalo) => setL({ ...l, intervalo })} />
-        <p className="endereco">{l.url}</p>
+        <p className="endereco">{semSegredo(l.url)}</p>
         <div className="acoes"><button type="button" className="esquerda" onClick={aoRemover}>Remover</button><button type="button" onClick={aoFechar}>Cancelar</button><button className="principal">Guardar</button></div>
       </form>
     </dialog>

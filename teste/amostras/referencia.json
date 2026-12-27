@@ -1,0 +1,290 @@
+{
+ "projecoes": [
+  {
+   "epsg": 4618,
+   "x": -46.5,
+   "y": -23.25,
+   "lon": -46.50045130581507,
+   "lat": -23.25048847275152,
+   "coordsys": "Earth Projection 1, 92",
+   "prj": "GEOGCS[\"GCS_South_American_1969\",DATUM[\"D_South_American_1969\",SPHEROID[\"GRS_1967_Truncated\",6378160.0,298.25]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]]",
+   "wkt": "GEOGCS[\"SAD69\",DATUM[\"South_American_Datum_1969\",SPHEROID[\"GRS 1967 Modified\",6378160,298.25]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]]"
+  },
+  {
+   "epsg": 5527,
+   "x": -46.5,
+   "y": -23.25,
+   "lon": -46.50045130581507,
+   "lat": -23.25048847275152,
+   "coordsys": "Earth Projection 1, 104",
+   "prj": "GEOGCS[\"GCS_SAD_1969_96\",DATUM[\"D_South_American_Datum_1969_96\",SPHEROID[\"GRS_1967_Truncated\",6378160.0,298.25]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]]",
+   "wkt": "GEOGCS[\"SAD69(96)\",DATUM[\"South_American_Datum_1969_96\",SPHEROID[\"GRS 1967 Modified\",6378160,298.25]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]]"
+  },
+  {
+   "epsg": 4225,
+   "x": -46.5,
+   "y": -23.25,
+   "lon": -46.500328606382844,
+   "lat": -23.25037526871383,
+   "coordsys": "Earth Projection 1, 24",
+   "prj": "GEOGCS[\"GCS_Corrego_Alegre\",DATUM[\"D_Corrego_Alegre\",SPHEROID[\"International_1924\",6378388.0,297.0]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]]",
+   "wkt": "GEOGCS[\"Corrego Alegre 1970-72\",DATUM[\"Corrego_Alegre_1970-72\",SPHEROID[\"International 1924\",6378388,297]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]]"
+  },
+  {
+   "epsg": 31983,
+   "x": 333333.3,
+   "y": 7394444.4,
+   "lon": -46.63287155371304,
+   "lat": -23.55180412785181,
+   "coordsys": "Earth Projection 8, 104, \"m\", -45, 0, 0.9996, 500000, 10000000",
+   "prj": "PROJCS[\"SIRGAS_2000_UTM_Zone_23S\",GEOGCS[\"GCS_SIRGAS_2000\",DATUM[\"D_SIRGAS_2000\",SPHEROID[\"GRS_1980\",6378137.0,298.257222101]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"False_Easting\",500000.0],PARAMETER[\"False_Northing\",10000000.0],PARAMETER[\"Central_Meridian\",-45.0],PARAMETER[\"Scale_Factor\",0.9996],PARAMETER[\"Latitude_Of_Origin\",0.0],UNIT[\"Meter\",1.0]]",
+   "wkt": "PROJCS[\"SIRGAS 2000 / UTM zone 23S\",GEOGCS[\"SIRGAS 2000\",DATUM[\"Sistema_de_Referencia_Geocentrico_para_las_AmericaS_2000\",SPHEROID[\"GRS 1980\",6378137,298.257222101]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",-45],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"false_easting\",500000],PARAMETER[\"false_northing\",10000000],UNIT[\"metre\",1],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH]]"
+  },
+  {
+   "epsg": 31978,
+   "x": 600000,
+   "y": 9000000,
+   "lon": -74.09012046806383,
+   "lat": -9.045433262053992,
+   "coordsys": "Earth Projection 8, 104, \"m\", -75, 0, 0.9996, 500000, 10000000",
+   "prj": "PROJCS[\"SIRGAS_2000_UTM_Zone_18S\",GEOGCS[\"GCS_SIRGAS_2000\",DATUM[\"D_SIRGAS_2000\",SPHEROID[\"GRS_1980\",6378137.0,298.257222101]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"False_Easting\",500000.0],PARAMETER[\"False_Northing\",10000000.0],PARAMETER[\"Central_Meridian\",-75.0],PARAMETER[\"Scale_Factor\",0.9996],PARAMETER[\"Latitude_Of_Origin\",0.0],UNIT[\"Meter\",1.0]]",
+   "wkt": "PROJCS[\"SIRGAS 2000 / UTM zone 18S\",GEOGCS[\"SIRGAS 2000\",DATUM[\"Sistema_de_Referencia_Geocentrico_para_las_AmericaS_2000\",SPHEROID[\"GRS 1980\",6378137,298.257222101]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",-75],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"false_easting\",500000],PARAMETER[\"false_northing\",10000000],UNIT[\"metre\",1],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH]]"
+  },
+  {
+   "epsg": 31972,
+   "x": 600000,
+   "y": 500000,
+   "lon": -74.09857355004515,
+   "lat": 4.523001341272139,
+   "coordsys": "Earth Projection 8, 104, \"m\", -75, 0, 0.9996, 500000, 0",
+   "prj": "PROJCS[\"SIRGAS_2000_UTM_Zone_18N\",GEOGCS[\"GCS_SIRGAS_2000\",DATUM[\"D_SIRGAS_2000\",SPHEROID[\"GRS_1980\",6378137.0,298.257222101]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"False_Easting\",500000.0],PARAMETER[\"False_Northing\",0.0],PARAMETER[\"Central_Meridian\",-75.0],PARAMETER[\"Scale_Factor\",0.9996],PARAMETER[\"Latitude_Of_Origin\",0.0],UNIT[\"Meter\",1.0]]",
+   "wkt": "PROJCS[\"SIRGAS 2000 / UTM zone 18N\",GEOGCS[\"SIRGAS 2000\",DATUM[\"Sistema_de_Referencia_Geocentrico_para_las_AmericaS_2000\",SPHEROID[\"GRS 1980\",6378137,298.257222101]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",-75],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"false_easting\",500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH]]"
+  },
+  {
+   "epsg": 29193,
+   "x": 333333.3,
+   "y": 7394444.4,
+   "lon": -46.63331808681374,
+   "lat": -23.552212326783234,
+   "coordsys": "Earth Projection 8, 92, \"m\", -45, 0, 0.9996, 500000, 10000000",
+   "prj": "PROJCS[\"SAD_1969_UTM_Zone_23S\",GEOGCS[\"GCS_South_American_1969\",DATUM[\"D_South_American_1969\",SPHEROID[\"GRS_1967_Truncated\",6378160.0,298.25]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"False_Easting\",500000.0],PARAMETER[\"False_Northing\",10000000.0],PARAMETER[\"Central_Meridian\",-45.0],PARAMETER[\"Scale_Factor\",0.9996],PARAMETER[\"Latitude_Of_Origin\",0.0],UNIT[\"Meter\",1.0]]",
+   "wkt": "PROJCS[\"SAD69 / UTM zone 23S\",GEOGCS[\"SAD69\",DATUM[\"South_American_Datum_1969\",SPHEROID[\"GRS 1967 Modified\",6378160,298.25]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",-45],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"false_easting\",500000],PARAMETER[\"false_northing\",10000000],UNIT[\"metre\",1],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH]]"
+  },
+  {
+   "epsg": 29188,
+   "x": 650000,
+   "y": 9150000,
+   "lon": -73.64054859162627,
+   "lat": -7.687942140264179,
+   "coordsys": "Earth Projection 8, 92, \"m\", -75, 0, 0.9996, 500000, 10000000",
+   "prj": "PROJCS[\"SAD_1969_UTM_Zone_18S\",GEOGCS[\"GCS_South_American_1969\",DATUM[\"D_South_American_1969\",SPHEROID[\"GRS_1967_Truncated\",6378160.0,298.25]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"False_Easting\",500000.0],PARAMETER[\"False_Northing\",10000000.0],PARAMETER[\"Central_Meridian\",-75.0],PARAMETER[\"Scale_Factor\",0.9996],PARAMETER[\"Latitude_Of_Origin\",0.0],UNIT[\"Meter\",1.0]]",
+   "wkt": "PROJCS[\"SAD69 / UTM zone 18S\",GEOGCS[\"SAD69\",DATUM[\"South_American_Datum_1969\",SPHEROID[\"GRS 1967 Modified\",6378160,298.25]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",-75],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"false_easting\",500000],PARAMETER[\"false_northing\",10000000],UNIT[\"metre\",1],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH]]"
+  },
+  {
+   "epsg": 5533,
+   "x": 333333.3,
+   "y": 7394444.4,
+   "lon": -46.63331808681374,
+   "lat": -23.552212326783234,
+   "coordsys": "Earth Projection 8, 104, \"m\", -45, 0, 0.9996, 500000, 10000000",
+   "prj": "PROJCS[\"SAD_1969_96_UTM_Zone_23S\",GEOGCS[\"GCS_SAD_1969_96\",DATUM[\"D_South_American_Datum_1969_96\",SPHEROID[\"GRS_1967_Truncated\",6378160.0,298.25]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"False_Easting\",500000.0],PARAMETER[\"False_Northing\",10000000.0],PARAMETER[\"Central_Meridian\",-45.0],PARAMETER[\"Scale_Factor\",0.9996],PARAMETER[\"Latitude_Of_Origin\",0.0],UNIT[\"Meter\",1.0]]",
+   "wkt": "PROJCS[\"SAD69(96) / UTM zone 23S\",GEOGCS[\"SAD69(96)\",DATUM[\"South_American_Datum_1969_96\",SPHEROID[\"GRS 1967 Modified\",6378160,298.25]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",-45],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"false_easting\",500000],PARAMETER[\"false_northing\",10000000],UNIT[\"metre\",1],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH]]"
+  },
+  {
+   "epsg": 22523,
+   "x": 333333.3,
+   "y": 7394444.4,
+   "lon": -46.63313512907333,
+   "lat": -23.551874886887198,
+   "coordsys": "Earth Projection 8, 24, \"m\", -45, 0, 0.9996, 500000, 10000000",
+   "prj": "PROJCS[\"Corrego_Alegre_UTM_Zone_23S\",GEOGCS[\"GCS_Corrego_Alegre\",DATUM[\"D_Corrego_Alegre\",SPHEROID[\"International_1924\",6378388.0,297.0]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"False_Easting\",500000.0],PARAMETER[\"False_Northing\",10000000.0],PARAMETER[\"Central_Meridian\",-45.0],PARAMETER[\"Scale_Factor\",0.9996],PARAMETER[\"Latitude_Of_Origin\",0.0],UNIT[\"Meter\",1.0]]",
+   "wkt": "PROJCS[\"Corrego Alegre 1970-72 / UTM zone 23S\",GEOGCS[\"Corrego Alegre 1970-72\",DATUM[\"Corrego_Alegre_1970-72\",SPHEROID[\"International 1924\",6378388,297]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",-45],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"false_easting\",500000],PARAMETER[\"false_northing\",10000000],UNIT[\"metre\",1],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH]]"
+  },
+  {
+   "epsg": 22521,
+   "x": 450000,
+   "y": 8200000,
+   "lon": -57.46873938053015,
+   "lat": -16.280350805903417,
+   "coordsys": "Earth Projection 8, 24, \"m\", -57, 0, 0.9996, 500000, 10000000",
+   "prj": "PROJCS[\"Corrego_Alegre_UTM_Zone_21S\",GEOGCS[\"GCS_Corrego_Alegre\",DATUM[\"D_Corrego_Alegre\",SPHEROID[\"International_1924\",6378388.0,297.0]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"False_Easting\",500000.0],PARAMETER[\"False_Northing\",10000000.0],PARAMETER[\"Central_Meridian\",-57.0],PARAMETER[\"Scale_Factor\",0.9996],PARAMETER[\"Latitude_Of_Origin\",0.0],UNIT[\"Meter\",1.0]]",
+   "wkt": "PROJCS[\"Corrego Alegre 1970-72 / UTM zone 21S\",GEOGCS[\"Corrego Alegre 1970-72\",DATUM[\"Corrego_Alegre_1970-72\",SPHEROID[\"International 1924\",6378388,297]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",-57],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"false_easting\",500000],PARAMETER[\"false_northing\",10000000],UNIT[\"metre\",1],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH]]"
+  },
+  {
+   "epsg": 32723,
+   "x": 333333.3,
+   "y": 7394444.4,
+   "lon": -46.632871553708505,
+   "lat": -23.55180412713917,
+   "coordsys": "Earth Projection 8, 104, \"m\", -45, 0, 0.9996, 500000, 10000000",
+   "prj": "PROJCS[\"WGS_1984_UTM_Zone_23S\",GEOGCS[\"GCS_WGS_1984\",DATUM[\"D_WGS_1984\",SPHEROID[\"WGS_1984\",6378137.0,298.257223563]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"False_Easting\",500000.0],PARAMETER[\"False_Northing\",10000000.0],PARAMETER[\"Central_Meridian\",-45.0],PARAMETER[\"Scale_Factor\",0.9996],PARAMETER[\"Latitude_Of_Origin\",0.0],UNIT[\"Meter\",1.0]]",
+   "wkt": "PROJCS[\"WGS 84 / UTM zone 23S\",GEOGCS[\"WGS 84\",DATUM[\"WGS_1984\",SPHEROID[\"WGS 84\",6378137,298.257223563]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",-45],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"false_easting\",500000],PARAMETER[\"false_northing\",10000000],UNIT[\"metre\",1],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH]]"
+  },
+  {
+   "epsg": 32622,
+   "x": 500000,
+   "y": 300000,
+   "lon": -51.00000000000001,
+   "lat": 2.7141737309615146,
+   "coordsys": "Earth Projection 8, 104, \"m\", -51, 0, 0.9996, 500000, 0",
+   "prj": "PROJCS[\"WGS_1984_UTM_Zone_22N\",GEOGCS[\"GCS_WGS_1984\",DATUM[\"D_WGS_1984\",SPHEROID[\"WGS_1984\",6378137.0,298.257223563]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"False_Easting\",500000.0],PARAMETER[\"False_Northing\",0.0],PARAMETER[\"Central_Meridian\",-51.0],PARAMETER[\"Scale_Factor\",0.9996],PARAMETER[\"Latitude_Of_Origin\",0.0],UNIT[\"Meter\",1.0]]",
+   "wkt": "PROJCS[\"WGS 84 / UTM zone 22N\",GEOGCS[\"WGS 84\",DATUM[\"WGS_1984\",SPHEROID[\"WGS 84\",6378137,298.257223563]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",-51],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"false_easting\",500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH]]"
+  },
+  {
+   "epsg": 5880,
+   "x": 5700000,
+   "y": 7500000,
+   "lon": -47.19692322201379,
+   "lat": -22.454460224161274,
+   "coordsys": "Earth Projection 27, 104, \"m\", -54, 0, 5000000, 10000000",
+   "prj": "PROJCS[\"SIRGAS_2000_Brazil_Polyconic\",GEOGCS[\"GCS_SIRGAS_2000\",DATUM[\"D_SIRGAS_2000\",SPHEROID[\"GRS_1980\",6378137.0,298.257222101]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]],PROJECTION[\"Polyconic\"],PARAMETER[\"False_Easting\",5000000.0],PARAMETER[\"False_Northing\",10000000.0],PARAMETER[\"Central_Meridian\",-54.0],PARAMETER[\"Latitude_Of_Origin\",0.0],UNIT[\"Meter\",1.0]]",
+   "wkt": "PROJCS[\"SIRGAS 2000 / Brazil Polyconic\",GEOGCS[\"SIRGAS 2000\",DATUM[\"Sistema_de_Referencia_Geocentrico_para_las_AmericaS_2000\",SPHEROID[\"GRS 1980\",6378137,298.257222101]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]],PROJECTION[\"Polyconic\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",-54],PARAMETER[\"false_easting\",5000000],PARAMETER[\"false_northing\",10000000],UNIT[\"metre\",1],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH]]"
+  },
+  {
+   "epsg": 29101,
+   "x": 5700000,
+   "y": 7500000,
+   "lon": -47.197406064545135,
+   "lat": -22.4548666302355,
+   "coordsys": "Earth Projection 27, 92, \"m\", -54, 0, 5000000, 10000000",
+   "prj": "PROJCS[\"SAD_1969_Brazil_Polyconic\",GEOGCS[\"GCS_South_American_1969\",DATUM[\"D_South_American_1969\",SPHEROID[\"GRS_1967_Truncated\",6378160.0,298.25]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]],PROJECTION[\"Polyconic\"],PARAMETER[\"False_Easting\",5000000.0],PARAMETER[\"False_Northing\",10000000.0],PARAMETER[\"Central_Meridian\",-54.0],PARAMETER[\"Latitude_Of_Origin\",0.0],UNIT[\"Meter\",1.0]]",
+   "wkt": "PROJCS[\"SAD69 / Brazil Polyconic\",GEOGCS[\"SAD69\",DATUM[\"South_American_Datum_1969\",SPHEROID[\"GRS 1967 Modified\",6378160,298.25]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]],PROJECTION[\"Polyconic\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",-54],PARAMETER[\"false_easting\",5000000],PARAMETER[\"false_northing\",10000000],UNIT[\"metre\",1],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH]]"
+  },
+  {
+   "epsg": 5530,
+   "x": 5700000,
+   "y": 7500000,
+   "lon": -47.197406064545135,
+   "lat": -22.4548666302355,
+   "coordsys": "Earth Projection 27, 104, \"m\", -54, 0, 5000000, 10000000",
+   "prj": "PROJCS[\"SAD_1969_96_Brazil_Polyconic\",GEOGCS[\"GCS_SAD_1969_96\",DATUM[\"D_South_American_Datum_1969_96\",SPHEROID[\"GRS_1967_Truncated\",6378160.0,298.25]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]],PROJECTION[\"Polyconic\"],PARAMETER[\"False_Easting\",5000000.0],PARAMETER[\"False_Northing\",10000000.0],PARAMETER[\"Central_Meridian\",-54.0],PARAMETER[\"Latitude_Of_Origin\",0.0],UNIT[\"Meter\",1.0]]",
+   "wkt": "PROJCS[\"SAD69(96) / Brazil Polyconic\",GEOGCS[\"SAD69(96)\",DATUM[\"South_American_Datum_1969_96\",SPHEROID[\"GRS 1967 Modified\",6378160,298.25]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]],PROJECTION[\"Polyconic\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",-54],PARAMETER[\"false_easting\",5000000],PARAMETER[\"false_northing\",10000000],UNIT[\"metre\",1],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH]]"
+  },
+  {
+   "epsg": 5641,
+   "x": 4700000,
+   "y": 7500000,
+   "lon": -45.69657754778195,
+   "lat": -22.05015648836845,
+   "coordsys": "Earth Projection 26, 104, \"m\", -43, -2",
+   "prj": "PROJCS[\"SIRGAS_2000_Brazil_Mercator\",GEOGCS[\"GCS_SIRGAS_2000\",DATUM[\"D_SIRGAS_2000\",SPHEROID[\"GRS_1980\",6378137.0,298.257222101]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]],PROJECTION[\"Mercator\"],PARAMETER[\"False_Easting\",5000000.0],PARAMETER[\"False_Northing\",10000000.0],PARAMETER[\"Central_Meridian\",-43.0],PARAMETER[\"Standard_Parallel_1\",-2.0],UNIT[\"Meter\",1.0]]",
+   "wkt": "PROJCS[\"SIRGAS 2000 / Brazil Mercator\",GEOGCS[\"SIRGAS 2000\",DATUM[\"Sistema_de_Referencia_Geocentrico_para_las_AmericaS_2000\",SPHEROID[\"GRS 1980\",6378137,298.257222101]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]],PROJECTION[\"Mercator_2SP\"],PARAMETER[\"standard_parallel_1\",-2],PARAMETER[\"central_meridian\",-43],PARAMETER[\"false_easting\",5000000],PARAMETER[\"false_northing\",10000000],UNIT[\"metre\",1],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH]]"
+  },
+  {
+   "epsg": 10857,
+   "x": 5700000,
+   "y": 8900000,
+   "lon": -47.22672352269937,
+   "lat": -21.7593850566992,
+   "coordsys": "Earth Projection 9, 104, \"m\", -54, -12, -2, -22, 5000000, 10000000",
+   "prj": "PROJCS[\"SIRGAS_2000_Brazil_Albers\",GEOGCS[\"GCS_SIRGAS_2000\",DATUM[\"D_SIRGAS_2000\",SPHEROID[\"GRS_1980\",6378137.0,298.257222101]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]],PROJECTION[\"Albers\"],PARAMETER[\"False_Easting\",5000000.0],PARAMETER[\"False_Northing\",10000000.0],PARAMETER[\"Central_Meridian\",-54.0],PARAMETER[\"Standard_Parallel_1\",-2.0],PARAMETER[\"Standard_Parallel_2\",-22.0],PARAMETER[\"Latitude_Of_Origin\",-12.0],UNIT[\"Meter\",1.0]]",
+   "wkt": "PROJCS[\"SIRGAS 2000 / Brazil Albers\",GEOGCS[\"SIRGAS 2000\",DATUM[\"Sistema_de_Referencia_Geocentrico_para_las_AmericaS_2000\",SPHEROID[\"GRS 1980\",6378137,298.257222101]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]],PROJECTION[\"Albers_Conic_Equal_Area\"],PARAMETER[\"latitude_of_center\",-12],PARAMETER[\"longitude_of_center\",-54],PARAMETER[\"standard_parallel_1\",-2],PARAMETER[\"standard_parallel_2\",-22],PARAMETER[\"false_easting\",5000000],PARAMETER[\"false_northing\",10000000],UNIT[\"metre\",1],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH]]"
+  },
+  {
+   "epsg": 3857,
+   "x": -5178000,
+   "y": -2700000,
+   "lon": -46.514765411708815,
+   "lat": -23.560962423770288,
+   "coordsys": "Earth Projection 10, 157, \"m\", 0",
+   "prj": "PROJCS[\"WGS_1984_Web_Mercator_Auxiliary_Sphere\",GEOGCS[\"GCS_WGS_1984\",DATUM[\"D_WGS_1984\",SPHEROID[\"WGS_1984\",6378137.0,298.257223563]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]],PROJECTION[\"Mercator_Auxiliary_Sphere\"],PARAMETER[\"False_Easting\",0.0],PARAMETER[\"False_Northing\",0.0],PARAMETER[\"Central_Meridian\",0.0],PARAMETER[\"Standard_Parallel_1\",0.0],PARAMETER[\"Auxiliary_Sphere_Type\",0.0],UNIT[\"Meter\",1.0]]",
+   "wkt": "PROJCS[\"WGS 84 / Pseudo-Mercator\",GEOGCS[\"WGS 84\",DATUM[\"WGS_1984\",SPHEROID[\"WGS 84\",6378137,298.257223563]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]],PROJECTION[\"Mercator_1SP\"],PARAMETER[\"central_meridian\",0],PARAMETER[\"scale_factor\",1],PARAMETER[\"false_easting\",0],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH]]"
+  }
+ ],
+ "predios": {
+  "externo": [
+   [
+    -46.636632179931425,
+    -23.556190544350322
+   ],
+   [
+    -46.63565273388268,
+    -23.55620085136768
+   ],
+   [
+    -46.63564155682512,
+    -23.555297939245044
+   ],
+   [
+    -46.636620996188235,
+    -23.55528763266947
+   ]
+  ],
+  "furo": [
+   [
+    -46.63643405424045,
+    -23.556012023901882
+   ],
+   [
+    -46.636140220852035,
+    -23.556015116257967
+   ],
+   [
+    -46.63613686670687,
+    -23.555744242692374
+   ],
+   [
+    -46.63643069949357,
+    -23.555741150376058
+   ]
+  ],
+  "segundo": [
+   [
+    -46.63369384011527,
+    -23.55622144690971
+   ],
+   [
+    -46.633204116325764,
+    -23.556226591942576
+   ],
+   [
+    -46.63319853608461,
+    -23.555775135343357
+   ],
+   [
+    -46.633688258202675,
+    -23.55576999042075
+   ]
+  ]
+ },
+ "ruas": [
+  [
+   -46.63618561977696,
+   -23.55578235075691
+  ],
+  [
+   -46.63520059069646,
+   -23.555341199382468
+  ]
+ ],
+ "sad69": [
+  [
+   -46.636632179931425,
+   -23.556190544350322
+  ],
+  [
+   -46.63416904673649,
+   -23.555042513694115
+  ]
+ ],
+ "corrego": [
+  [
+   -46.63644920630784,
+   -23.55585310707569
+  ],
+  [
+   -46.63398608220962,
+   -23.554705073744998
+  ]
+ ],
+ "marcos": [
+  [
+   -46.50045130581507,
+   -23.25048847275152
+  ],
+  [
+   -46.40045013148566,
+   -23.15048830275297
+  ]
+ ]
+}

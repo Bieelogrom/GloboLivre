@@ -22,7 +22,8 @@ const marca = path.join(raiz, 'node_modules', '.globolivre-lock');
 const tem = existsSync(path.join(raiz, 'node_modules/electron/dist'));
 if (!tem || !existsSync(marca) || readFileSync(marca, 'utf8') !== lista) {
   console.log('Instalando as dependências...');
-  if (npm('install --no-fund --no-audit', 'inherit').status !== 0) sair('A instalação falhou.');
+  // "ci" não altera o package-lock.json; "install" pode alterar, e aí o Git recusaria a próxima atualização.
+  if (npm('ci --no-fund --no-audit', 'inherit').status !== 0) sair('A instalação falhou.');
   writeFileSync(marca, readFileSync(path.join(raiz, 'package-lock.json'), 'utf8'));
 }
 console.log('Preparando o GloboLivre...');

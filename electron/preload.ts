@@ -5,7 +5,7 @@ contextBridge.exposeInMainWorld('globolivre', {
   esquecer: (caminho: string) => ipcRenderer.invoke('esquecer', caminho),
   criar: (projeto: unknown) => ipcRenderer.invoke('criar', projeto),
   abrir: (caminho?: string) => ipcRenderer.invoke('abrir', caminho),
-  salvar: (projeto: unknown) => ipcRenderer.invoke('salvar', projeto),
+  salvar: (projeto: unknown, caminho: string) => ipcRenderer.invoke('salvar', projeto, caminho),
   salvarArquivo: (bytes: ArrayBuffer, nome: string, tipo: string) => ipcRenderer.invoke('salvarArquivo', bytes, nome, tipo),
   escolherDados: () => ipcRenderer.invoke('escolherDados'),
   baixar: (url: string, origem: string | null) => ipcRenderer.invoke('baixar', url, origem),
@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('globolivre', {
   procurarAtualizacao: () => ipcRenderer.invoke('procurarAtualizacao'),
   aplicarAtualizacao: () => ipcRenderer.invoke('aplicarAtualizacao'),
   sair: () => ipcRenderer.invoke('sair'),
+  permitirLocais: () => ipcRenderer.invoke('permitirLocais'),
   aoFechar: (salvarAgora: () => Promise<void>) => {
     const f = () => salvarAgora().then(
       () => ipcRenderer.send('fechar-resposta', true),

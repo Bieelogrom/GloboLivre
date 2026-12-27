@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2022", "module": "nodenext", "moduleResolution": "nodenext", "lib": ["ES2022", "DOM"], "types": ["node"],
-    "strict": true, "skipLibCheck": true, "rootDir": ".", "outDir": "dist-electron", "noUnusedLocals": true
+    "strict": true, "skipLibCheck": true, "rootDir": ".", "outDir": "dist-electron", "noUnusedLocals": true, "rewriteRelativeImportExtensions": true
   },
   "include": ["electron"]
 }

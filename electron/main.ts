@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, session, shell, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, session, shell, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { readFile, stat, writeFile } from 'node:fs/promises';
@@ -6,12 +6,15 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { EXTENSAO, lerProjeto, type Aberto } from '../src/comum/projeto';
 import type { Tema } from '../src/comum/config';
-import { carregarProjeto, Configuracao, gravarProjeto, Recentes } from './arquivos';
+import { enderecosLocais } from '../src/comum/enderecos';
+import { carregarProjeto, Configuracao, esperarGravacoes, gravarProjeto, Recentes } from './arquivos';
+import { Confianca } from './confianca';
+import { lerIrmaos } from './irmaos';
+import { ORIGEM, origemPermitida } from './origem';
 import { aplicar, verificar } from './atualizacao';
 import { baixar, MAX_DADOS } from './rede';
 
 const raiz = app.getAppPath();
-const ORIGEM = 'app://local';
 const FILTROS = [{ name: 'Projeto do GloboLivre', extensions: [EXTENSAO] }];
 
 // Os servidores de mapas pedem que o programa se identifique.
@@ -25,6 +28,9 @@ let janela: BrowserWindow | null = null;
 let caminhoAtual: string | null = null;
 let recentes: Recentes;
 let config: Configuracao;
+let confianca: Confianca;
+/** Endereços locais do projeto aberto que a pessoa ainda não permitiu: sem resposta ou recusados. */
+let retidos = new Set<string>();
 
 const TEMAS = { sistema: 'system', claro: 'light', escuro: 'dark' } as const satisfies Record<Tema, string>;
 const aplicarTema = () => { nativeTheme.themeSource = TEMAS[config.atual.tema]; };
@@ -49,16 +55,17 @@ function arquivoLocal(url: string): string | null {
 
 function atender<A extends unknown[], R>(canal: string, f: (...a: A) => R | Promise<R>) {
   ipcMain.handle(canal, (e: IpcMainInvokeEvent, ...a) => {
-    if (!e.senderFrame?.url.startsWith(`${ORIGEM}/`)) throw new Error('Origem não permitida.');
+    if (!origemPermitida(e.senderFrame?.url)) throw new Error('Origem não permitida.');
     return f(...(a as A));
   });
 }
 
-async function assumir(caminho: string, projeto: Aberto['projeto']): Promise<Aberto> {
+async function assumir(caminho: string, projeto: Aberto['projeto'], locais: string[] = []): Promise<Aberto> {
+  retidos = new Set(locais);
   caminhoAtual = caminho;
   await recentes.registrar(caminho, projeto.nome);
   janela?.setTitle(`${projeto.nome} - GloboLivre`);
-  return { caminho, projeto };
+  return { caminho, projeto, locais };
 }
 
 const nomeDeArquivo = (t: string) => t.replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').replace(/[. ]+$/, '').trim() || 'Projeto';
@@ -76,7 +83,9 @@ function registrarCanais() {
     const caminho = r.filePath.toLowerCase().endsWith(`.${EXTENSAO}`) ? r.filePath : `${r.filePath}.${EXTENSAO}`;
     // O sistema só pergunta sobre substituir o nome digitado, não o que ganhou a extensão aqui.
     if (caminho !== r.filePath && existsSync(caminho)) throw new Error('Já existe um projeto com esse nome nessa pasta.');
-    return assumir(caminho, await gravarProjeto(caminho, projeto));
+    const gravado = await gravarProjeto(caminho, projeto);
+    await confianca.permitir(caminho, enderecosLocais(gravado)).catch(console.error);
+    return assumir(caminho, gravado);
   });
   atender('abrir', async (pedido?: string) => {
     let caminho = pedido;
@@ -86,12 +95,18 @@ function registrarCanais() {
       caminho = r.filePaths[0];
     } else if (!recentes.contem(caminho)) throw new Error('Este projeto não está na lista de recentes.');
     if (!existsSync(caminho)) throw new Error('O arquivo não foi encontrado. Ele pode ter sido movido ou apagado.');
-    return assumir(caminho, await carregarProjeto(caminho));
+    const projeto = await carregarProjeto(caminho);
+    return assumir(caminho, projeto, await confianca.pendentes(caminho, enderecosLocais(projeto)));
   });
-  atender('salvar', async (dados: unknown) => {
+  atender('salvar', async (dados: unknown, pedido: unknown) => {
     const caminho = caminhoAtual;
     if (!caminho) throw new Error('Nenhum projeto aberto.');
+    // Um salvamento atrasado de um projeto não pode cair por cima de outro, aberto depois.
+    if (pedido !== caminho) throw new Error('Este projeto não está mais aberto; nada foi salvo.');
+    const recusados = retidos;
     const p = await gravarProjeto(caminho, dados);
+    // O que a própria pessoa acrescentou fica permitido; o que veio no projeto continua dependendo da resposta dela.
+    await confianca.permitir(caminho, enderecosLocais(p).filter((u) => !recusados.has(u))).catch(console.error);
     if (recentes.ver().find((r) => r.caminho === caminho)?.nome !== p.nome) {
       await recentes.registrar(caminho, p.nome);
       janela?.setTitle(`${p.nome} - GloboLivre`);
@@ -110,32 +125,57 @@ function registrarCanais() {
   });
   atender('escolherDados', async () => {
     const r = await dialog.showOpenDialog(janela!, {
-      title: 'Abrir dados', properties: ['openFile'], filters: [{ name: 'KML, KMZ e GeoJSON', extensions: ['kml', 'kmz', 'geojson', 'json'] }],
+      title: 'Abrir dados', properties: ['openFile'], filters: [
+        { name: 'Todos os formatos de dados', extensions: ['kml', 'kmz', 'geojson', 'json', 'zip', 'shp', 'gpkg', 'mif', 'tab'] },
+        { name: 'KML e KMZ', extensions: ['kml', 'kmz'] }, { name: 'GeoJSON', extensions: ['geojson', 'json'] },
+        { name: 'Shapefile', extensions: ['shp', 'zip'] }, { name: 'GeoPackage', extensions: ['gpkg'] }, { name: 'MapInfo', extensions: ['mif', 'tab'] },
+      ],
     });
-    if (r.canceled || !r.filePaths[0]) return null;
-    if ((await stat(r.filePaths[0])).size > MAX_DADOS) throw new Error('O arquivo passa de 100 MB.');
-    return { nome: path.basename(r.filePaths[0]), bytes: new Uint8Array(await readFile(r.filePaths[0])).buffer };
+    const caminho = r.filePaths[0];
+    if (r.canceled || !caminho) return null;
+    if ((await stat(caminho)).size > MAX_DADOS) throw new Error('O arquivo passa de 100 MB.');
+    // Mudanças ainda não gravadas de um GeoPackage ficam em um arquivo -wal, que não seria lido.
+    if (/\.gpkg$/i.test(caminho) && (await stat(`${caminho}-wal`).then((x) => x.size, () => 0)) > 0)
+      throw new Error('Este GeoPackage está aberto em outro programa, com mudanças ainda não gravadas. Feche o outro programa e tente de novo.');
+    return {
+      nome: path.basename(caminho), bytes: new Uint8Array(await readFile(caminho)).buffer,
+      extras: await lerIrmaos(caminho, MAX_DADOS),
+    };
   });
   atender('baixar', (url: string, origem: string | null) => baixar(url, origem));
   atender('config', () => config.atual);
   atender('mudarConfig', async (p: unknown) => { const t = config.mudar(p); aplicarTema(); await t; });
   atender('procurarAtualizacao', () => verificar(raiz));
   atender('aplicarAtualizacao', async () => { await aplicar(raiz); setTimeout(reabrirAtualizado, 300); });
+  atender('permitirLocais', async () => {
+    if (!caminhoAtual) throw new Error('Nenhum projeto aberto.');
+    await confianca.permitir(caminhoAtual, [...retidos]);
+    retidos.clear();
+  });
   atender('sair', () => { caminhoAtual = null; janela?.setTitle('GloboLivre'); });
 }
 
-/** Antes de fechar, pede à tela que grave o que falta; se não der, pergunta. */
+/** Antes de fechar, pede à tela que grave o que falta e espera a fila de gravação; se não der, pergunta. */
 function cuidarDoFechamento(j: BrowserWindow) {
   let liberado = false;
   let pedindo = false;
+  const liberar = async () => {
+    await esperarGravacoes();
+    liberado = true;
+    j.close();
+  };
   j.on('close', (e) => {
-    if (liberado || !caminhoAtual) return;
+    if (liberado) return;
     e.preventDefault();
     if (pedindo) return;
     pedindo = true;
+    if (!caminhoAtual) { void liberar(); return; }
+    const resposta = (e: IpcMainEvent, salvou: unknown) => {
+      if (origemPermitida(e.senderFrame?.url)) void responder(salvou === true);
+    };
     const responder = async (salvou: boolean) => {
       clearTimeout(limite);
-      ipcMain.removeAllListeners('fechar-resposta');
+      ipcMain.removeListener('fechar-resposta', resposta);
       if (!salvou) {
         const r = await dialog.showMessageBox(j, {
           type: 'warning', message: 'Não foi possível salvar o projeto.', detail: 'As últimas mudanças serão perdidas se você fechar agora.',
@@ -143,12 +183,26 @@ function cuidarDoFechamento(j: BrowserWindow) {
         });
         if (r.response === 0) { pedindo = false; return; }
       }
-      liberado = true;
-      j.close();
+      await liberar();
     };
-    const limite = setTimeout(() => void responder(false), 5000);
-    ipcMain.once('fechar-resposta', (_e, salvou: boolean) => void responder(salvou === true));
+    // Projetos grandes levam alguns segundos para atravessar até o processo principal.
+    const limite = setTimeout(() => void responder(false), 15_000);
+    ipcMain.on('fechar-resposta', resposta);
     j.webContents.send('fechar');
+  });
+}
+
+/** Se a tela cair (falta de memória, por exemplo), volta à tela inicial sem reabrir o projeto que a derrubou. */
+function cuidarDaQueda(j: BrowserWindow) {
+  j.webContents.on('render-process-gone', async (_e, detalhes) => {
+    if (detalhes.reason === 'clean-exit' || j.isDestroyed()) return;
+    caminhoAtual = null;
+    j.setTitle('GloboLivre');
+    await dialog.showMessageBox(j, {
+      type: 'error', message: 'A tela do GloboLivre parou de funcionar.',
+      detail: `${detalhes.reason === 'oom' ? 'Faltou memória. ' : ''}O que já tinha sido salvo continua no arquivo do projeto. Você vai voltar à tela inicial.`,
+    });
+    if (!j.isDestroyed()) void j.loadURL(`${ORIGEM}/`);
   });
 }
 
@@ -167,6 +221,7 @@ function criarJanela() {
   });
   j.webContents.on('will-navigate', (e) => e.preventDefault());
   cuidarDoFechamento(j);
+  cuidarDaQueda(j);
   j.on('closed', () => { janela = null; });
   void j.loadURL(`${ORIGEM}/`);
 }
@@ -179,9 +234,11 @@ else {
     if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
     recentes = new Recentes(path.join(app.getPath('userData'), 'recentes.json'));
     config = new Configuracao(path.join(app.getPath('userData'), 'config.json'));
+    confianca = new Confianca(path.join(app.getPath('userData'), 'confianca.json'));
     await Promise.all([recentes.carregar(), config.carregar()]);
     aplicarTema();
     session.defaultSession.setPermissionRequestHandler((_w, _p, responder) => responder(false));
+    session.defaultSession.setPermissionCheckHandler(() => false);
     // Programas de computador não devem enviar Referer ao OpenStreetMap.
     session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ['http://*/*', 'https://*/*'] }, (d, continuar) => {
       delete d.requestHeaders.Referer;

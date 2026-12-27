@@ -22,6 +22,7 @@ export function useLigacoes(ligacoes: Ligacao[]) {
     // Se a atualização falhar, os dados anteriores continuam na tela.
     try { por({ conteudo: await importarUrl(l.url, c.signal), carregando: false, erro: '', em: Date.now() }); }
     catch (e) { por({ carregando: false, erro: mensagem(e) }); }
+    finally { if (ativos.current.get(l.id) === c) ativos.current.delete(l.id); }
   }, []);
 
   useEffect(() => {
@@ -35,7 +36,7 @@ export function useLigacoes(ligacoes: Ligacao[]) {
   useEffect(() => {
     const t = (JSON.parse(agenda) as [string, number][]).map(([id, min]) => setInterval(() => {
       const l = lista.current.find((x) => x.id === id);
-      if (l?.visivel) void atualizar(l);
+      if (l?.visivel && !ativos.current.has(l.id)) void atualizar(l); // fonte lenta: termina a carga antes de começar outra
     }, min * 60_000));
     return () => t.forEach(clearInterval);
   }, [agenda, atualizar]);

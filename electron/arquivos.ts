@@ -1,17 +1,9 @@
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { CONFIG_PADRAO, lerConfig } from '../src/comum/config';
+import { gravar, TAMANHO_MAX } from './gravacao';
 import { lerProjeto, type Projeto, type Recente } from '../src/comum/projeto';
-
-const TAMANHO_MAX = 200 * 1024 * 1024;
-
-/** Grava em arquivo temporário e troca no fim: uma queda no meio não estraga o projeto anterior. */
-async function gravar(caminho: string, dados: unknown) {
-  const temp = `${caminho}.tmp`;
-  await writeFile(temp, JSON.stringify(dados, null, 2), 'utf8');
-  await rename(temp, caminho);
-}
 
 let fila: Promise<unknown> = Promise.resolve();
 export function gravarProjeto(caminho: string, projeto: unknown): Promise<Projeto> {
@@ -20,6 +12,9 @@ export function gravarProjeto(caminho: string, projeto: unknown): Promise<Projet
   fila = tarefa.catch(() => {});
   return tarefa;
 }
+
+/** Termina quando não houver mais gravação na fila: fechar antes disso perderia o que falta. */
+export const esperarGravacoes = () => fila.then(() => {});
 
 export async function carregarProjeto(caminho: string): Promise<Projeto> {
   if ((await stat(caminho)).size > TAMANHO_MAX) throw new Error('O arquivo é grande demais para ser um projeto.');

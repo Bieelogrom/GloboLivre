@@ -4,15 +4,17 @@ import { CATALOGO, creditoDe, novoMapa, semMaisDetalhe } from '../comum/catalogo
 import { buscar, type Resultado } from '../busca';
 import { medir } from '../comum/medidas';
 import {
-  descendentes, erroUrlMapa, escondidos, formatarAltura, formatarArea, formatarCoordenadas, formatarDistancia, MINIMO,
+  descendentes, MAX_LIGACOES, erroUrlMapa, escondidos, formatarAltura, formatarArea, formatarCoordenadas, formatarDistancia, MINIMO,
   type Ligacao, type Lugar, type Mapa, type Pasta, type Posicao, type Projeto, type TipoLugar,
 } from '../comum/projeto';
 import { escreverKml, paraBytes, paraKmz, type Conteudo } from '../comum/dados';
+import { enderecosLocais, semSegredo, temSegredo } from '../comum/enderecos';
 import { GloboVivo, type Ponto } from '../globo';
-import { importarArquivo, importarUrl } from '../importar';
+import { importarArquivo, importarUrl, SistemaDesconhecido } from '../importar';
 import { useLigacoes } from '../ligacoes';
 import { Arvore } from './Arvore';
-import { AdicionarDados, EditarLigacao, EditarPasta } from './Dados';
+import { ExportarComSegredo, NotaSegredo } from './Avisos';
+import { AdicionarDados, EditarLigacao, EditarPasta, EscolherSistema } from './Dados';
 import { Icone } from './Icone';
 import { Menu, type GrupoMenu } from './Menu';
 import { Opcoes } from './Opcoes';
@@ -20,17 +22,21 @@ import { Opcoes } from './Opcoes';
 type Estado = 'salvo' | 'salvando' | 'erro';
 
 /** Grava sozinho pouco depois de cada mudança; `agora` grava o que estiver pendente. */
-function useSalvamento(projeto: React.RefObject<Projeto>) {
+function useSalvamento(projeto: React.RefObject<Projeto>, caminho: string) {
   const [estado, setEstado] = useState<Estado>('salvo');
   const [erro, setErro] = useState('');
   const pendente = useRef(false);
   const relogio = useRef(0);
+  const emCurso = useRef<Promise<void> | null>(null);
   const agora = useCallback(async () => {
     clearTimeout(relogio.current);
+    // Quem chama ao fechar precisa esperar também a gravação que já começou; se ela falhar, tenta de novo abaixo.
+    while (emCurso.current) await emCurso.current.catch(() => {});
     if (!pendente.current) return;
     pendente.current = false;
     try {
-      await api.salvar(projeto.current);
+      emCurso.current = api.salvar(projeto.current, caminho).finally(() => { emCurso.current = null; });
+      await emCurso.current;
       if (!pendente.current) setEstado('salvo');
     } catch (e) {
       pendente.current = true;
@@ -38,7 +44,8 @@ function useSalvamento(projeto: React.RefObject<Projeto>) {
       setErro(mensagem(e));
       throw e;
     }
-  }, [projeto]);
+  }, [projeto, caminho]);
+  useEffect(() => () => clearTimeout(relogio.current), []);
   const agendar = useCallback(() => {
     pendente.current = true;
     setEstado('salvando');
@@ -57,10 +64,10 @@ const FERRAMENTAS: { tipo: Ferramenta; nome: string; dica: string }[] = [
   { tipo: 'medir', nome: 'Medir', dica: 'Clique em dois ou mais pontos.' },
 ];
 
-export default function Globo({ inicial, aoSair, aoConfigurar }: { inicial: Projeto; aoSair(): void; aoConfigurar(): void }) {
+export default function Globo({ inicial, caminho, bloqueados = [], aoSair, aoConfigurar }: { inicial: Projeto; caminho: string; bloqueados?: string[]; aoSair(): void; aoConfigurar(): void }) {
   const [projeto, setProjeto] = useState(inicial);
   const atual = useRef(inicial);
-  const { estado, erro, agora, agendar } = useSalvamento(atual);
+  const { estado, erro, agora, agendar } = useSalvamento(atual, caminho);
   const alvo = useRef<HTMLDivElement>(null);
   const globo = useRef<GloboVivo | null>(null);
   const configuracoes = useRef<HTMLDialogElement>(null);
@@ -78,14 +85,25 @@ export default function Globo({ inicial, aoSair, aoConfigurar }: { inicial: Proj
   const [ligacao, setLigacao] = useState<Ligacao | null>(null);
   const [adicionando, setAdicionando] = useState(false);
   const [lendo, setLendo] = useState<AbortController | null>(null);
-  const { estados, atualizar } = useLigacoes(projeto.ligacoes);
+  // Importação parada à espera do sistema de coordenadas; `repetir` lê os mesmos dados de novo.
+  const [semSistema, setSemSistema] = useState<{ repetir(epsg: number): void } | null>(null);
+  const [segredo, setSegredo] = useState<{ tipo: 'kml' | 'kmz'; ligacoes: Ligacao[] } | null>(null);
+  // Mapas e ligações que não podem ser carregados nesta sessão. Continuam no projeto como estão.
+  const [barrados] = useState<ReadonlySet<string>>(() => {
+    const nao = new Set(bloqueados);
+    const barrado = (mapas: Mapa[], ligacoes: Ligacao[]) => enderecosLocais({ ...inicial, mapas, ligacoes }).some((u) => nao.has(u));
+    return new Set(nao.size ? [...inicial.mapas.filter((m) => barrado([m], [])), ...inicial.ligacoes.filter((l) => barrado([], [l]))].map((x) => x.id) : []);
+  });
+  const mapasNoGlobo = useMemo(() => projeto.mapas.filter((m) => !barrados.has(m.id)), [projeto.mapas, barrados]);
+  const ligacoesPermitidas = useMemo(() => projeto.ligacoes.filter((l) => !barrados.has(l.id)), [projeto.ligacoes, barrados]);
+  const { estados, atualizar } = useLigacoes(ligacoesPermitidas);
   // Tudo o que aparece no globo: lugares do projeto e os que vêm dos dados ligados.
   const [noGlobo, ocultos] = useMemo(() => {
     const todos = [...projeto.lugares], fora = escondidos(projeto.pastas, projeto.lugares);
     for (const l of projeto.ligacoes) {
       const c = estados[l.id]?.conteudo;
       if (!c) continue;
-      todos.push(...c.lugares);
+      for (const x of c.lugares) todos.push(x);
       for (const id of l.visivel ? escondidos(c.pastas, c.lugares) : c.lugares.map((x) => x.id)) fora.add(id);
     }
     return [todos, fora];
@@ -138,7 +156,7 @@ export default function Globo({ inicial, aoSair, aoConfigurar }: { inicial: Proj
     globo.current = g;
     return () => { globo.current = null; g.destruir(); };
   }, [inicial, agendar]);
-  useEffect(() => { globo.current?.mapas(projeto.mapas); }, [projeto.mapas]);
+  useEffect(() => { globo.current?.mapas(mapasNoGlobo); }, [mapasNoGlobo]);
   useEffect(() => { globo.current?.relevo(projeto.relevo); }, [projeto.relevo]);
   useEffect(() => { globo.current?.lugares(noGlobo, ocultos); }, [noGlobo, ocultos]);
   useEffect(() => { globo.current?.rascunho(ferramenta ? pontos : null, ferramenta === 'poligono'); }, [ferramenta, pontos]);
@@ -169,7 +187,7 @@ export default function Globo({ inicial, aoSair, aoConfigurar }: { inicial: Proj
   }
   async function foto() {
     try {
-      const creditos = projeto.mapas.filter((m) => m.visivel && m.alfa > 0 && creditoDe(m)).map(creditoDe);
+      const creditos = mapasNoGlobo.filter((m) => m.visivel && m.alfa > 0 && creditoDe(m)).map(creditoDe);
       if (projeto.relevo) creditos.push('Relevo: Terrain Tiles (Mapzen, AWS Open Data)');
       const salvo = await api.salvarArquivo(await globo.current!.imagem(creditos.join('  |  ')), projeto.nome, 'png');
       if (salvo) setAviso({ texto: 'Imagem salva.' });
@@ -193,7 +211,7 @@ export default function Globo({ inicial, aoSair, aoConfigurar }: { inicial: Proj
     setEditando(null);
     setAviso({ texto: `“${l.nome}” foi removido.`, desfazer: () => { mudar({ lugares: atual.current.lugares.toSpliced(i, 0, l) }); setAviso(null); } });
   }
-  const ir = (p: Posicao[]) => globo.current?.voarPara(p);
+  const ir = (p: Posicao[]) => { void globo.current?.voarPara(p); };
   function guardarPasta(p: Pasta) {
     const l = atual.current.pastas;
     mudar({ pastas: l.some((x) => x.id === p.id) ? l.map((x) => (x.id === p.id ? p : x)) : [...l, p] });
@@ -220,6 +238,7 @@ export default function Globo({ inicial, aoSair, aoConfigurar }: { inicial: Proj
   }
   function guardarLigacao(l: Ligacao) {
     const x = atual.current.ligacoes;
+    if (x.length >= MAX_LIGACOES && !x.some((y) => y.id === l.id)) { setAviso({ texto: `Um projeto pode ter até ${MAX_LIGACOES} dados ligados.`, fixo: true }); return; }
     mudar({ ligacoes: x.some((y) => y.id === l.id) ? x.map((y) => (y.id === l.id ? l : y)) : [...x, l] });
     setLigacao(null);
   }
@@ -230,11 +249,15 @@ export default function Globo({ inicial, aoSair, aoConfigurar }: { inicial: Proj
   }
 
   /** Põe o conteúdo lido em uma pasta nova, com opção de desfazer. */
-  async function importar(ler: (s: AbortSignal) => Promise<Conteudo | null>) {
+  const leitura = useRef<AbortController | null>(null);
+  useEffect(() => () => leitura.current?.abort(), []); // sair do projeto cancela o que ainda está sendo lido
+  async function importar(ler: (s: AbortSignal, epsg?: number) => Promise<Conteudo | null>, epsg?: number) {
+    leitura.current?.abort();
     const controle = new AbortController();
+    leitura.current = controle;
     setLendo(controle);
     try {
-      const c = await ler(controle.signal);
+      const c = await ler(controle.signal, epsg);
       controle.signal.throwIfAborted();
       if (!c) return;
       if (!c.lugares.length) throw new Error(['Nenhum lugar foi encontrado nesses dados.', ...c.avisos].join(' '));
@@ -245,20 +268,37 @@ export default function Globo({ inicial, aoSair, aoConfigurar }: { inicial: Proj
       setAviso({
         texto: `${plural(c.lugares.length)} em “${raiz.nome}”.${c.avisos.length ? ` Não mostrado: ${c.avisos.join('; ')}.` : ''}`, fixo: c.avisos.length > 0,
         desfazer: () => {
-          const ids = new Set(novas.map((p) => p.id));
-          mudar({ pastas: atual.current.pastas.filter((p) => !ids.has(p.id)), lugares: atual.current.lugares.filter((l) => !l.pasta || !ids.has(l.pasta)) });
+          // Só sai o que veio nesta importação; o que a pessoa moveu para dentro dela sobe para o primeiro nível.
+          const pastas = new Set(novas.map((p) => p.id)), lugares = new Set(c.lugares.map((l) => l.id));
+          mudar({
+            pastas: atual.current.pastas.filter((p) => !pastas.has(p.id)).map((p) => (p.pai && pastas.has(p.pai) ? { ...p, pai: null } : p)),
+            lugares: atual.current.lugares.filter((l) => !lugares.has(l.id)).map((l) => (l.pasta && pastas.has(l.pasta) ? { ...l, pasta: null } : l)),
+          });
           setAviso(null);
         },
       });
-    } catch (e) { if (!controle.signal.aborted) setAviso({ texto: mensagem(e), fixo: true }); }
+    } catch (e) {
+      if (controle.signal.aborted) return;
+      if (e instanceof SistemaDesconhecido) setSemSistema({ repetir: (codigo) => void importar(ler, codigo) });
+      else setAviso({ texto: mensagem(e), fixo: true });
+    }
     finally { setLendo((x) => (x === controle ? null : x)); }
   }
-  const importarDoComputador = () => importar(async (s) => { const a = await api.escolherDados(); return a && importarArquivo(a, s); });
-  async function exportar(tipo: 'kml' | 'kmz') {
+  function importarDoComputador() {
+    // O arquivo escolhido fica guardado: repetir a leitura não abre a janela de arquivo outra vez.
+    let a: Awaited<ReturnType<typeof api.escolherDados>> = null;
+    return importar(async (s, epsg) => { a ??= await api.escolherDados(); return a && importarArquivo(a, s, epsg); });
+  }
+  async function exportar(tipo: 'kml' | 'kmz', comSegredo = true) {
     try {
-      const kml = escreverKml(atual.current);
+      const p = atual.current;
+      const kml = escreverKml(comSegredo ? p : { ...p, ligacoes: p.ligacoes.filter((l) => !temSegredo(l.url)) });
       if (await api.salvarArquivo(tipo === 'kml' ? paraBytes(kml) : paraKmz(kml), projeto.nome, tipo)) setAviso({ texto: `${tipo.toUpperCase()} salvo.` });
     } catch (e) { setAviso({ texto: mensagem(e), fixo: true }); }
+  }
+  function pedirExportacao(tipo: 'kml' | 'kmz') {
+    const ligacoes = atual.current.ligacoes.filter((l) => temSegredo(l.url));
+    if (ligacoes.length) setSegredo({ tipo, ligacoes }); else void exportar(tipo);
   }
   const area = ferramenta === 'poligono' || (ferramenta === 'medir' && pontos.length > 2);
 
@@ -268,7 +308,7 @@ export default function Globo({ inicial, aoSair, aoConfigurar }: { inicial: Proj
   const menus: GrupoMenu[] = [
     { nome: 'Arquivo', itens: [
       { nome: 'Salvar agora', atalho: 'Ctrl+S', acao: () => void agora().catch(() => {}) }, { nome: 'Exportar imagem…', acao: () => void foto() }, '-',
-      { nome: 'Abrir KML, KMZ ou GeoJSON…', acao: () => void importarDoComputador() }, { nome: 'Exportar lugares em KML…', acao: () => void exportar('kml') }, { nome: 'Exportar lugares em KMZ…', acao: () => void exportar('kmz') }, '-',
+      { nome: 'Abrir arquivo de dados…', acao: () => void importarDoComputador() }, { nome: 'Exportar lugares em KML…', acao: () => pedirExportacao('kml') }, { nome: 'Exportar lugares em KMZ…', acao: () => pedirExportacao('kmz') }, '-',
       { nome: 'Voltar aos projetos', acao: () => void sair() }] },
     { nome: 'Adicionar', itens: [
       { nome: 'Novo marcador', acao: () => usar('ponto') }, { nome: 'Novo caminho', acao: () => usar('caminho') }, { nome: 'Novo polígono', acao: () => usar('poligono') }, '-',
@@ -304,21 +344,23 @@ export default function Globo({ inicial, aoSair, aoConfigurar }: { inicial: Proj
         </details>
         <details open className="cresce">
         <summary>Lugares</summary>
-        {!projeto.lugares.length && !projeto.pastas.length && !projeto.ligacoes.length && <p className="vazio">Desenhe com Marcador, Caminho ou Polígono, ou adicione dados KML, KMZ e GeoJSON.</p>}
+        {!projeto.lugares.length && !projeto.pastas.length && !projeto.ligacoes.length && <p className="vazio">Desenhe com Marcador, Caminho ou Polígono, ou adicione um arquivo de dados (KML, Shapefile, GeoPackage e outros).</p>}
         <Arvore pastas={projeto.pastas} lugares={projeto.lugares} acoes={{
           ir, abrirLugar: setEditando, editarPasta: setPasta, mover: moverPara,
           mostrarLugar: (l, visivel) => guardar({ ...l, visivel }), mostrarPasta: (p, visivel) => guardarPasta({ ...p, visivel }),
         }} />
         {projeto.ligacoes.map((l) => {
           const e = estados[l.id];
+          const barrada = barrados.has(l.id);
           return (
             <div className="ligacao" key={l.id}>
               <div className="linha">
-                <input type="checkbox" checked={l.visivel} aria-label={`Mostrar ${l.nome}`} onChange={(ev) => guardarLigacao({ ...l, visivel: ev.target.checked })} />
-                <button className="ir" title={l.url} onClick={() => ir(e?.conteudo?.lugares.flatMap((x) => x.pontos) ?? [])}><Icone nome="dados" /><span>{l.nome}</span></button>
-                <button className="icone" disabled={e?.carregando} aria-label={`Atualizar ${l.nome}`} title="Atualizar" onClick={() => void atualizar(l)}><Icone nome="atualizar" /></button>
+                <input type="checkbox" checked={l.visivel} disabled={barrada} aria-label={`Mostrar ${l.nome}`} onChange={(ev) => guardarLigacao({ ...l, visivel: ev.target.checked })} />
+                <button className="ir" title={semSegredo(l.url)} onClick={() => ir(e?.conteudo?.lugares.flatMap((x) => x.pontos) ?? [])}><Icone nome="dados" /><span>{l.nome}</span></button>
+                <button className="icone" disabled={barrada || e?.carregando} aria-label={`Atualizar ${l.nome}`} title="Atualizar" onClick={() => void atualizar(l)}><Icone nome="atualizar" /></button>
                 <button className="icone" aria-label={`Editar ${l.nome}`} title="Editar" onClick={() => setLigacao(l)}><Icone nome="editar" /></button>
               </div>
+              {barrada && <p className="nota">Bloqueado: rede local</p>}
               <p className={e?.erro ? 'erro' : 'nota'} role="status">{e?.carregando ? 'Baixando…' : e?.erro || (e?.conteudo ? `${plural(e.conteudo.lugares.length)}, às ${new Date(e.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : '')}</p>
               {!!e?.conteudo?.avisos.length && <p className="nota">Não mostrado: {e.conteudo.avisos.join('; ')}.</p>}
               {l.visivel && e?.conteudo && <Arvore pastas={e.conteudo.pastas} lugares={e.conteudo.lugares} acoes={{ ir, abrirLugar: setVendo }} />}
@@ -334,16 +376,17 @@ export default function Globo({ inicial, aoSair, aoConfigurar }: { inicial: Proj
           {projeto.mapas.map((m, i) => (
             <li key={m.id}>
               <label className="marcar">
-                <input type="checkbox" checked={m.visivel} onChange={(e) => mudarMapa(m.id, { visivel: e.target.checked })} />
+                <input type="checkbox" checked={m.visivel} disabled={barrados.has(m.id)} onChange={(e) => mudarMapa(m.id, { visivel: e.target.checked })} />
                 <span>{m.nome}</span>
               </label>
               <div className="acoes">
-                <input type="range" min="0" max="1" step="0.05" value={m.alfa} aria-label={`Opacidade de ${m.nome}`} title="Opacidade"
+                <input type="range" min="0" max="1" step="0.05" value={m.alfa} disabled={barrados.has(m.id)} aria-label={`Opacidade de ${m.nome}`} title="Opacidade"
                   onChange={(e) => mudarMapa(m.id, { alfa: Number(e.target.value) })} />
                 <button disabled={i === 0} aria-label={`Subir ${m.nome}`} title="Subir" onClick={() => mover(i, -1)}>↑</button>
                 <button disabled={i === projeto.mapas.length - 1} aria-label={`Descer ${m.nome}`} title="Descer" onClick={() => mover(i, 1)}>↓</button>
                 <button aria-label={`Remover ${m.nome}`} title="Remover" onClick={() => mudar({ mapas: projeto.mapas.filter((x) => x.id !== m.id) })}>×</button>
               </div>
+              {barrados.has(m.id) && <p className="nota">Bloqueado: rede local</p>}
               {falhas.has(m.id) && <p className="erro">Parte deste mapa não carregou.</p>}
             </li>
           ))}
@@ -401,7 +444,7 @@ export default function Globo({ inicial, aoSair, aoConfigurar }: { inicial: Proj
       <footer>
         <span className="coordenadas">{ponto ? formatarCoordenadas(ponto.lat, ponto.lon, projeto.coordenadas) : 'Passe o mouse sobre o globo'}</span>
         {ponto?.elevacao != null && <span>Elevação: {formatarAltura(ponto.elevacao, projeto.unidades)}</span>}
-        {semMaisDetalhe(projeto.mapas, vista.altura - (ponto?.elevacao ?? 0), vista.lat) && <span className="limite" role="status">Este mapa não tem mais detalhe. Afaste ou adicione outro mapa.</span>}
+        {semMaisDetalhe(mapasNoGlobo, vista.altura - (ponto?.elevacao ?? 0), vista.lat) && <span className="limite" role="status">Este mapa não tem mais detalhe. Afaste ou adicione outro mapa.</span>}
         <span className="direita">Altitude da câmera: {formatarAltura(vista.altura, projeto.unidades)}</span>
       </footer>
 
@@ -421,7 +464,10 @@ export default function Globo({ inicial, aoSair, aoConfigurar }: { inicial: Proj
       {vendo && <EditarLugar key={vendo.id} lugar={vendo} projeto={projeto} leitura novo={false} aoGuardar={() => {}} aoRemover={() => {}} aoCancelar={() => setVendo(null)} />}
       {pasta && <EditarPasta key={pasta.id} pasta={pasta} nova={!projeto.pastas.some((p) => p.id === pasta.id)} aoGuardar={guardarPasta} aoRemover={() => removerPasta(pasta)} aoFechar={() => setPasta(null)} />}
       {ligacao && <EditarLigacao key={ligacao.id} ligacao={ligacao} aoGuardar={guardarLigacao} aoRemover={() => removerLigacao(ligacao)} aoFechar={() => setLigacao(null)} />}
-      {adicionando && <AdicionarDados aoArquivo={() => void importarDoComputador()} aoCopiar={(url) => void importar((s) => importarUrl(url, s))} aoLigar={guardarLigacao} aoFechar={() => setAdicionando(false)} />}
+      {segredo && <ExportarComSegredo ligacoes={segredo.ligacoes} aoFechar={() => setSegredo(null)}
+        aoExportar={(comSegredo) => { setSegredo(null); void exportar(segredo.tipo, comSegredo); }} />}
+      {semSistema && <EscolherSistema aoConfirmar={(epsg) => { setSemSistema(null); semSistema.repetir(epsg); }} aoFechar={() => setSemSistema(null)} />}
+      {adicionando && <AdicionarDados aoArquivo={() => void importarDoComputador()} aoCopiar={(url) => void importar((s, epsg) => importarUrl(url, s, epsg))} aoLigar={guardarLigacao} aoFechar={() => setAdicionando(false)} />}
     </div>
   );
 }
@@ -467,10 +513,26 @@ function EditarLugar({ lugar, projeto, novo, leitura = false, aoGuardar, aoRemov
   const [l, setL] = useState(lugar);
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); ref.current?.querySelector('input')?.select(); }, []);
+  const [fator, unidade] = projeto.unidades === 'metrico' ? [1, 'm'] : [0.3048, 'pés'];
+  const emTexto = (metros: number) => (metros / fator).toLocaleString('pt-BR', { maximumFractionDigits: 2, useGrouping: false });
+  const [altura, setAltura] = useState(lugar.altura ? emTexto(lugar.altura) : '');
+  const [erroAltura, setErroAltura] = useState('');
   const m = medir(l.pontos, l.tipo === 'poligono');
+  function guardarLugar(e: FormEvent) {
+    e.preventDefault();
+    const novoLugar = { ...l, nome: l.nome.trim() || lugar.nome };
+    // Sem mexer no campo, o valor em metros fica como está, sem arredondar na ida e volta da unidade.
+    if (l.tipo === 'poligono' && altura !== (lugar.altura ? emTexto(lugar.altura) : '')) {
+      const t = altura.trim();
+      if (t && !/^\d+([.,]\d+)?$/.test(t)) { setErroAltura('Digite a altura só com números, como 12,5.'); return; }
+      const metros = Number(t.replace(',', '.')) * fator;
+      if (metros > 0) novoLugar.altura = metros; else delete novoLugar.altura;
+    }
+    aoGuardar(novoLugar);
+  }
   return (
     <dialog ref={ref} aria-label="Lugar" onCancel={(e) => { e.preventDefault(); aoCancelar(); }}>
-      <form onSubmit={(e) => { e.preventDefault(); aoGuardar({ ...l, nome: l.nome.trim() || lugar.nome }); }}>
+      <form onSubmit={guardarLugar}>
         <h2>{leitura ? l.nome : novo ? 'Novo lugar' : 'Editar lugar'}</h2>
         {leitura ? l.descricao && <p className="descricao">{l.descricao}</p> : <>
         <label>Nome<input name="nome" value={l.nome} maxLength={120} onChange={(e) => setL({ ...l, nome: e.target.value })} /></label>
@@ -478,6 +540,10 @@ function EditarLugar({ lugar, projeto, novo, leitura = false, aoGuardar, aoRemov
         <fieldset className="cores"><legend>Cor</legend>
           {[...new Set([...CORES, lugar.cor])].map((c) => <input key={c} type="radio" name="cor" aria-label={c} value={c} checked={l.cor === c} style={{ background: c }} onChange={() => setL({ ...l, cor: c })} />)}
         </fieldset>
+        {l.tipo === 'poligono' && <label>Altura em {unidade} (opcional)
+          <input name="altura" value={altura} inputMode="decimal" placeholder="Sem altura" aria-invalid={!!erroAltura} onChange={(e) => { setAltura(e.target.value); setErroAltura(''); }} />
+        </label>}
+        {erroAltura && <p className="erro" role="alert">{erroAltura}</p>}
         {projeto.pastas.length > 0 && <label>Pasta
           <select name="pasta" value={l.pasta ?? ''} onChange={(e) => setL({ ...l, pasta: e.target.value || null })}>
             <option value="">Nenhuma</option>{projeto.pastas.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
@@ -487,6 +553,7 @@ function EditarLugar({ lugar, projeto, novo, leitura = false, aoGuardar, aoRemov
           {l.tipo === 'ponto' ? formatarCoordenadas(l.pontos[0][1], l.pontos[0][0], projeto.coordenadas)
             : `${l.tipo === 'poligono' ? 'Perímetro' : 'Distância'}: ${formatarDistancia(m.comprimento, projeto.unidades)}`}
           {l.tipo === 'poligono' && ` | Área: ${formatarArea(m.area - (l.furos ?? []).reduce((t, f) => t + medir(f, true).area, 0), projeto.unidades)}`}
+          {leitura && l.tipo === 'poligono' && !!l.altura && ` | Altura: ${emTexto(l.altura)} ${unidade}`}
         </p>
         {l.atributos && <div className="atributos"><table><tbody>{Object.entries(l.atributos).map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}</tbody></table></div>}
         <div className="acoes">
@@ -502,6 +569,7 @@ function EditarLugar({ lugar, projeto, novo, leitura = false, aoGuardar, aoRemov
 
 function AdicionarMapa({ ref, aoAdicionar }: { ref: React.RefObject<HTMLDialogElement | null>; aoAdicionar(m: Mapa): void }) {
   const [erro, setErro] = useState('');
+  const [endereco, setEndereco] = useState('');
   function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -510,6 +578,7 @@ function AdicionarMapa({ ref, aoAdicionar }: { ref: React.RefObject<HTMLDialogEl
     if (problema) { setErro(problema); return; }
     aoAdicionar(novoMapa({ nome: campo('nome') || new URL(campo('url')).hostname, url: campo('url'), credito: campo('credito'), nivelMax: Number(campo('nivel')) }));
     e.currentTarget.reset();
+    setEndereco('');
     setErro('');
     ref.current?.close();
   }
@@ -521,7 +590,8 @@ function AdicionarMapa({ ref, aoAdicionar }: { ref: React.RefObject<HTMLDialogEl
       </div>
       <form onSubmit={enviar} noValidate>
         <h3>Ou cole a URL de um mapa da web</h3>
-        <label>Endereço<input name="url" spellCheck={false} placeholder="https://servidor/{z}/{x}/{y}.png" /></label>
+        <label>Endereço<input name="url" spellCheck={false} placeholder="https://servidor/{z}/{x}/{y}.png" onChange={(e) => setEndereco(e.target.value)} /></label>
+        <NotaSegredo url={endereco} />
         <label>Nome<input name="nome" maxLength={120} /></label>
         <label>Autor ou fonte<input name="credito" maxLength={300} /></label>
         <label>Nível máximo de detalhe<input name="nivel" type="number" min="0" max="24" defaultValue="19" /></label>

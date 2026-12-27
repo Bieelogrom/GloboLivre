@@ -129,9 +129,14 @@ O programa **deve** também:
 | 5.28 | Abrir arquivos grandes sem travar a janela, com progresso e opção de cancelar | P1 |
 | 5.29 | Dizer com clareza o que não pôde ser lido em um arquivo | P1 |
 
-**Andamento:** KML e KMZ (5.1, 5.2, 5.11 e 5.12), GeoJSON em WGS 84 (5.3) e pastas (4.3) já funcionam, com atributos ao
-clicar (5.27) e aviso do que não foi lido (5.29). Do KML ainda não aparecem imagens sobrepostas, modelos 3D, passeios, ícones
-próprios e alturas acima do chão. Cada importação lê até 10 mil lugares.
+**Andamento:** já funcionam KML e KMZ (5.1, 5.2, 5.11 e 5.12), GeoJSON (5.3), Shapefile (5.4), GeoPackage (5.13), MapInfo em
+MIF/MID (5.14), a conversão de coordenadas (5.20), os prédios pela altura (5.24) e as pastas (4.3), com atributos ao clicar (5.27) e
+aviso do que não foi lido (5.29).
+
+- Do KML ainda não aparecem imagens sobrepostas, modelos 3D, passeios, ícones próprios e alturas acima do chão.
+- O `.tab` do MapInfo ainda não é lido: exporte em MIF/MID ou GeoPackage.
+- Coordenadas em SAD69 e Córrego Alegre têm precisão de cerca de 5 m, a declarada pelos parâmetros oficiais.
+- Cada importação lê até 10 mil lugares, em arquivos de até 100 MB.
 
 Um formato só conta como pronto depois de testado com um arquivo real, conferindo posição, atributos e cores.
 
@@ -206,6 +211,9 @@ Um formato só conta como pronto depois de testado com um arquivo real, conferin
 | 12.7 | Baixar uma área para uso offline, se a fonte permitir | P2 |
 | 12.8 | Extensões (plugins) | P3 |
 | 12.9 | Desfazer e refazer | P1 |
+| 12.10 | Instalador para Windows, para usar o programa sem Node.js nem Git | P1 |
+| 12.11 | Perguntar antes de acessar endereços da rede local que venham em um projeto recebido | P1 |
+| 12.12 | Avisar ao exportar ou compartilhar endereços que contenham senha ou chave de acesso | P1 |
 
 ## 13. Mapas importados
 

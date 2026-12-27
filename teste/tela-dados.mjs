@@ -13,18 +13,26 @@ const servidor = createServer((q, r) => {
   pedidos.push({ url: q.url, ...q.headers });
   if (q.url === '/lento.kml') return; // nunca responde
   if (quebrado || q.url === '/nada.kml') { r.statusCode = quebrado ? 500 : 404; r.end(); return; }
+  if (q.url === '/fuga.kml') { r.statusCode = 302; r.setHeader('Location', `http://localhost:${vizinho.address().port}/`); r.end(); return; }
   if (q.url === '/volta.kml') { r.statusCode = 302; r.setHeader('Location', '/filho.kml'); r.end(); return; }
   r.end(q.url === '/filho.kml' ? K(P('Do filho', -43.1, -22.9) + '<NetworkLink><name>laço</name><Link><href>raiz.kml</href></Link></NetworkLink>')
     : q.url === '/raiz.kml' ? K(`<Folder><name>Norte</name>${P('Foco um', -43.2, -22.9, '<description><![CDATA[<b>forte</b><script>window.furou=1</script><img src=x onerror="window.furou=1">]]></description>')}</Folder><NetworkLink><name>Filho</name><Link><href>volta.kml</href></Link></NetworkLink>`)
       : K(P(`Vivo ${versao}`, -43.3, -22.8)));
 });
 await new Promise((ok) => servidor.listen(0, '127.0.0.1', ok));
+let invadiu = 0;
+const vizinho = createServer((_q, r) => { invadiu++; r.end(K(P('Vizinho', 1, 1))); });
+await new Promise((ok) => vizinho.listen(0, ok));
 const base = `http://127.0.0.1:${servidor.address().port}`;
 
 let a;
 try {
   a = await abrirPrograma();
-  await a.contem('Novo projeto'); await a.digitar('[name=nome]', 'Dados'); await a.clicar('Criar projeto'); await a.contem('Altitude da câmera');
+  await a.contem('Novo projeto'); await a.tela.c('Network.enable'); await a.tela.c('Network.setBlockedURLs', { urls: ['*elevation-tiles-prod*'] });
+  await a.digitar('[name=nome]', 'Dados'); await a.clicar('Criar projeto'); await a.contem('Altitude da câmera');
+  await espera(300); await a.tela.c('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 700, y: 400 });
+  await a.contem('°, '); assert.ok(!(await a.texto()).includes('Elevação')); await a.tela.c('Network.setBlockedURLs', { urls: [] });
+  await ate('relevo depois', async () => (await a.texto()).includes('Elevação'), 25_000); a.tela.erros.length = 0; console.log('ok  globo aparece sem o relevo, que entra quando o servidor volta');
   const abre = async (nome, conteudo) => {
     const f = path.join(pasta, nome); writeFileSync(f, conteudo);
     await a.main.js(`process.mainModule.require('electron').dialog.showOpenDialog=async()=>({canceled:false,filePaths:[${JSON.stringify(f)}]});0`);
@@ -40,8 +48,15 @@ try {
 
   await abre('prédios.geojson', JSON.stringify({ type: 'Feature', properties: { nome: 'Prédio', altura: 30 }, geometry: { type: 'Polygon', coordinates: [[[-43.2, -22.9], [-43.1, -22.9], [-43.1, -22.8], [-43.2, -22.9]]] } }));
   await ate('geojson', () => ler().lugares.length === 2); await rotulo('Editar Prédio'); await a.contem('altura'); await a.clicar('Cancelar');
-  await a.clicar('Desfazer'); await ate('desfazer', () => ler().lugares.length === 1 && ler().pastas.length === 2); console.log('ok  GeoJSON, atributos e desfazer');
-  await abre('utm.geojson', JSON.stringify({ type: 'Point', coordinates: [683000, 7460000] })); await a.contem('outro sistema de coordenadas'); await a.clicar('Fechar');
+  const mover = (nome, pasta) => a.tela.js(`(()=>{const d=new DataTransfer();const de=[...document.querySelectorAll('.lugares li')].filter(l=>l.innerText.trim()===${JSON.stringify(nome)}).pop();const para=[...document.querySelectorAll('.lugares li')].find(l=>l.querySelector('.ir').innerText.trim()===${JSON.stringify(pasta)});
+    for(const [e,t] of [[de,'dragstart'],[para,'dragover'],[para,'drop']])e.dispatchEvent(new DragEvent(t,{bubbles:true,cancelable:true,dataTransfer:d}))})()`);
+  await mover('Pedra', 'prédios'); await ate('arrastar', () => { const p = ler(); return p.lugares.find((l) => l.nome === 'Pedra').pasta === p.pastas.find((x) => x.nome === 'prédios').id; });
+  await a.clicar('Desfazer'); await ate('desfazer', () => ler().lugares.length === 1 && ler().pastas.length === 2);
+  assert.equal(ler().lugares[0].nome, 'Pedra', 'desfazer não leva o que já era da pessoa'); assert.equal(ler().lugares[0].pasta, null); console.log('ok  GeoJSON, atributos e desfazer');
+  await abre('utm.geojson', JSON.stringify({ type: 'Point', coordinates: [683000, 7460000] })); await ate('pergunta do sistema', () => a.tela.js(`!!document.querySelector('dialog[open][aria-label="Sistema de coordenadas"]')`));
+  await a.clicar('Importar'); await a.contem('Escolha um sistema'); await a.digitar('dialog[open] [name=sistema]', '31983'); await a.clicar('Importar');
+  await ate('utm convertido', () => ler().lugares.some((l) => Math.abs(l.pontos[0][0] + 43.21) < 0.02 && Math.abs(l.pontos[0][1] + 22.96) < 0.02)); await a.clicar('Desfazer'); await ate('desfazer utm', () => ler().lugares.length === 1);
+  console.log('ok  pergunta o sistema de coordenadas e converte UTM');
 
   const porUrl = async (u, ligar) => {
     await a.clicar('Adicionar dados'); await a.digitar('dialog[open] [name=endereco]', u);
@@ -54,6 +69,7 @@ try {
   const foco = ler().lugares.find((l) => l.nome === 'Foco um'); assert.equal(foco.descricao, 'forte'); assert.equal(await a.tela.js('window.furou'), undefined);
   assert.equal(pedidos[0].cookie, undefined); assert.equal(pedidos[0].referer, undefined); console.log('ok  KML por HTTP, links de rede e descrição segura');
   await porUrl(`${base}/nada.kml`); await a.contem('erro 404'); await a.clicar('Fechar');
+  await porUrl(`${base}/fuga.kml`); await a.contem('Endereço não permitido'); assert.equal(invadiu, 0, 'o pedido não pode chegar ao vizinho'); await a.clicar('Fechar');
   await porUrl(`${base}/lento.kml`); await a.contem('Lendo os dados'); await a.clicar('Cancelar'); await ate('cancelado', async () => !(await a.texto()).includes('Lendo os dados'));
 
   const n = ler().lugares.length;
@@ -88,4 +104,4 @@ try {
 } catch (e) {
   console.error('FALHOU:', e.stack, '\nerros da tela:', a?.tela.erros);
   await a?.foto('falha-dados').catch(() => {}); a?.p.kill(); process.exitCode = 1;
-} finally { servidor.closeAllConnections(); servidor.close(); await limpar(); }
+} finally { servidor.closeAllConnections(); servidor.close(); vizinho.close(); await limpar(); }

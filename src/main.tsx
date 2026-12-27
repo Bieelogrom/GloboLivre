@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { api } from './api';
 import { CONFIG_PADRAO, type Config } from './comum/config';
 import type { Aberto } from './comum/projeto';
+import { RedeLocal } from './telas/Avisos';
 import { Configuracoes } from './telas/Configuracoes';
 import { Inicio } from './telas/Inicio';
 import './estilo.css';
@@ -13,13 +14,18 @@ const Globo = lazy(() => import('./telas/Globo'));
 function App({ inicial }: { inicial: Config }) {
   const [config, setConfig] = useState(inicial);
   const [configurando, setConfigurando] = useState(false);
-  const [aberto, setAberto] = useState<Aberto | null>(null);
+  // `bloqueados`: endereços da rede local que a pessoa não quis acessar; vale só enquanto o projeto está aberto.
+  const [aberto, setAberto] = useState<(Aberto & { bloqueados?: string[] }) | null>(null);
   const configurar = () => setConfigurando(true);
+  const perguntar = !!aberto?.locais?.length && !aberto.bloqueados;
   return (
     <>
-      {!aberto ? <Inicio config={config} aoAbrir={setAberto} aoConfigurar={configurar} /> : (
+      {!aberto ? <Inicio config={config} aoAbrir={setAberto} aoConfigurar={configurar} /> : perguntar ? (
+        <RedeLocal enderecos={aberto.locais!} aoPermitir={() => setAberto({ ...aberto, locais: [] })} aoBloquear={() => setAberto({ ...aberto, bloqueados: aberto.locais })}
+          aoCancelar={() => void api.sair().finally(() => setAberto(null))} />
+      ) : (
         <Suspense fallback={<p className="carregando">Abrindo o globo…</p>}>
-          <Globo key={aberto.caminho} inicial={aberto.projeto} aoSair={() => setAberto(null)} aoConfigurar={configurar} />
+          <Globo key={aberto.caminho} inicial={aberto.projeto} caminho={aberto.caminho} bloqueados={aberto.bloqueados} aoSair={() => setAberto(null)} aoConfigurar={configurar} />
         </Suspense>
       )}
       {configurando && <Configuracoes config={config} aoFechar={() => setConfigurando(false)}

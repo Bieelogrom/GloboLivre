@@ -1,2 +1,5 @@
 * text=auto
 *.cmd text eol=crlf
+
+# Amostras de teste: o Git não pode mexer nos bytes
+teste/amostras/** -text

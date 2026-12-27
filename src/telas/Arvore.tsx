@@ -3,6 +3,11 @@ import { descendentes, type Lugar, type Pasta, type Posicao } from '../comum/pro
 import { Icone } from './Icone';
 
 const MAX_LINHAS = 300;
+/** Cores muito escuras somem no fundo ameixa do ícone; para elas o fundo é claro. */
+const escura = (cor: string) => {
+  const n = parseInt(cor.slice(1), 16);
+  return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) < 75;
+};
 export interface AcoesArvore {
   ir(pontos: Posicao[]): void; abrirLugar(l: Lugar): void;
   // Sem estas, a árvore é só de leitura.
@@ -58,7 +63,7 @@ export function Arvore({ pastas, lugares, acoes }: { pastas: Pasta[]; lugares: L
             <div className={pastas.length ? 'linha recuo' : 'linha'}>
               {acoes.mostrarLugar && <input type="checkbox" checked={l.visivel} aria-label={`Mostrar ${l.nome}`} onChange={(e) => acoes.mostrarLugar!(l, e.target.checked)} />}
               <button className="ir" title="Ir até o lugar" onClick={() => acoes.ir(l.pontos)}>
-                <span className="cor" style={{ color: l.cor }}><Icone nome={l.tipo} /></span><span>{l.nome}</span>
+                <span className={escura(l.cor) ? 'cor clara' : 'cor'} style={{ color: l.cor }}><Icone nome={l.tipo} /></span><span>{l.nome}</span>
               </button>
               <button className="icone" aria-label={`${acoes.mostrarLugar ? 'Editar' : 'Ver'} ${l.nome}`} title={acoes.mostrarLugar ? 'Editar' : 'Ver informações'} onClick={() => acoes.abrirLugar(l)}><Icone nome={acoes.mostrarLugar ? 'editar' : 'info'} /></button>
             </div>
