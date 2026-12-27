@@ -53,8 +53,12 @@ O que terá:
 
 Também estão previstos cache em disco e interface em português e inglês.
 
-**Mais adiante:** WMS/WMTS, GeoJSON, Shapefile, GPX, perfil de elevação, passeios e impressão.
+Também abrirá dados profissionais, como GeoJSON, Shapefile, GeoPackage, MapInfo, GeoTIFF, 3D Tiles, GLB, OBJ e USD.
+
+**Mais adiante:** WMS/WMTS, GPX, perfil de elevação, passeios e impressão.
 Veja a [lista completa, com prioridades](docs/funcionalidades.md).
+
+Para ver fotos de satélite, siga o guia de [mapas para importar](docs/mapas.md).
 
 ## Estado do projeto
 
@@ -69,8 +73,9 @@ Veja a [lista completa, com prioridades](docs/funcionalidades.md).
 - [x] Globo com relevo e importação de mapas por URL
 - [x] Marcadores, caminhos e polígonos
 - [x] Busca, medição e salvar imagem
-- [ ] Pastas de lugares
-- [ ] KML e KMZ, do computador ou por endereço HTTP
+- [x] Pastas de lugares
+- [x] KML, KMZ e GeoJSON, do computador ou por endereço HTTP; exportar em KML e KMZ
+- [ ] Formatos profissionais: Shapefile, GeoPackage, MapInfo, GeoTIFF, 3D Tiles, GLB, OBJ e USD
 - [ ] Interface em inglês
 - [ ] Instalador
 

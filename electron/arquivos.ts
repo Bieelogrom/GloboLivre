@@ -4,7 +4,7 @@ import path from 'node:path';
 import { CONFIG_PADRAO, lerConfig } from '../src/comum/config';
 import { lerProjeto, type Projeto, type Recente } from '../src/comum/projeto';
 
-const TAMANHO_MAX = 20 * 1024 * 1024;
+const TAMANHO_MAX = 200 * 1024 * 1024;
 
 /** Grava em arquivo temporário e troca no fim: uma queda no meio não estraga o projeto anterior. */
 async function gravar(caminho: string, dados: unknown) {

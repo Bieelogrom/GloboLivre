@@ -52,40 +52,43 @@ input { accent-color: var(--coral); }
 .inicio form footer { display: flex; align-items: center; justify-content: flex-end; gap: 20px; border-top: 1px solid var(--linha); padding-top: 18px; }
 .inicio .principal { padding: 12px 26px; font-size: 16px; flex: none; }
 
-.globo { height: 100%; display: grid; grid-template: 52px minmax(0, 1fr) 30px / 270px minmax(0, 1fr); color: var(--creme); }
-.globo.sem-painel { grid-template-columns: minmax(0, 1fr); }
-.globo > header, .globo > footer { grid-column: 1 / -1; background: var(--ameixa); display: flex; align-items: center; gap: 10px; padding: 0 12px; }
-.globo h1 { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
-.globo header > button:hover { background: var(--ameixa-claro); }
+.globo { height: 100%; display: grid; grid-template: 38px minmax(0, 1fr) 28px / auto minmax(0, 1fr); color: var(--creme); }
+.globo > header, .globo > footer { grid-column: 1 / -1; background: var(--ameixa); display: flex; align-items: center; gap: 10px; padding: 0 8px; }
+.globo h1 { font-size: 14px; margin-left: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }
+.globo header > button { padding: 5px 11px; font-size: 14px; } .globo header > button:hover { background: var(--ameixa-claro); }
 .icone { display: grid; place-items: center; padding: 7px; } .estado { font-size: 13px; opacity: .85; white-space: nowrap; } .estado.erro { color: var(--sol); opacity: 1; }
-.direita { margin-left: auto; } .globo > footer { font-size: 13px; font-variant-numeric: tabular-nums; gap: 26px; }
-.busca { position: relative; margin-left: auto; width: min(400px, 38vw); display: flex; align-items: center; }
-.busca > svg { position: absolute; left: 11px; color: var(--texto); pointer-events: none; }
-.busca input { width: 100%; padding: 8px 14px 8px 38px; border: 0; border-radius: 20px; background: var(--fundo); color: var(--texto); }
-.busca input::placeholder { color: var(--suave); }
-.resultados { position: absolute; z-index: 5; top: calc(100% + 8px); left: 0; right: 0; background: var(--fundo); color: var(--texto); border-radius: 14px; padding: 6px; display: grid; box-shadow: 0 8px 28px rgb(20 5 28 / .45); }
-.resultados button { display: grid; text-align: left; padding: 8px 10px; } .resultados button:hover { background: var(--realce); }
-.resultados span { font-weight: 400; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .resultados p, .resultados small { padding: 8px 10px; }
+.direita { margin-left: auto; } .globo > footer { font-size: 13px; font-variant-numeric: tabular-nums; gap: 26px; padding: 0 12px; white-space: nowrap; overflow: hidden; }
+.menu { display: flex; } .menu > div { position: relative; } .menu [data-grupo] { padding: 5px 11px; font-weight: 500; font-size: 14px; border-radius: 7px; }
+.menu [data-grupo]:hover, .menu [aria-expanded=true] { background: var(--ameixa-claro); }
+.itens { position: absolute; z-index: 10; top: calc(100% + 5px); left: 0; min-width: 250px; padding: 6px; display: grid; background: var(--fundo); color: var(--texto); border: 1px solid var(--linha); border-radius: 12px; box-shadow: 0 10px 30px rgb(20 5 28 / .45); }
+.itens button { display: flex; align-items: center; padding: 7px 12px 7px 6px; font-weight: 500; font-size: 14px; text-align: left; white-space: nowrap; } .itens button:hover, .itens button:focus-visible { background: var(--realce); }
+.itens i { width: 22px; font-style: normal; text-align: center; color: var(--coral); } .itens kbd { margin-left: auto; padding-left: 24px; font: inherit; font-size: 12px; color: var(--suave); } .itens hr { width: 100%; border: 0; border-top: 1px solid var(--linha); margin: 5px 0; }
 
-.lateral { background: var(--fundo); color: var(--texto); padding: 6px 12px 14px; overflow-y: auto; font-size: 14px; }
-.titulo { display: flex; justify-content: space-between; align-items: center; min-height: 40px; margin-top: 6px; }
-.titulo button { padding: 5px 9px; text-decoration: underline; text-underline-offset: 3px; } .lateral button:hover:enabled { background: var(--realce); }
-.lateral ul { margin-bottom: 12px; } .lateral li span { overflow-wrap: anywhere; } .lateral input[type=checkbox] { width: 17px; height: 17px; flex: none; }
-.lugares li { display: flex; align-items: center; gap: 4px; } .ir { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 5px 6px; text-align: left; font-weight: 500; overflow-wrap: anywhere; }
+.lateral { width: 300px; min-width: 240px; max-width: 46vw; resize: horizontal; background: var(--fundo); color: var(--texto); overflow: auto; font-size: 14px; display: flex; flex-direction: column; }
+.lateral details { flex: none; padding: 0 12px; border-bottom: 1px solid var(--linha); } .lateral details[open] { padding-bottom: 12px; } .lateral .cresce[open] { flex: 1 0 auto; }
+.lateral summary { margin: 0 -12px; padding: 9px 12px; font-size: 15px; font-weight: 700; cursor: pointer; } .lateral summary:hover { background: var(--realce); } .lateral summary::marker { color: var(--coral); }
+.busca .campo { position: relative; display: flex; gap: 6px; } .busca svg { position: absolute; left: 9px; top: 8px; pointer-events: none; color: var(--suave); }
+.lateral .busca input { flex: 1; min-width: 0; padding: 7px 10px 7px 34px; border: 1px solid var(--borda); border-radius: 9px; background: var(--campo); color: var(--texto); } .busca input::placeholder { color: var(--suave); }
+.resultados { display: grid; margin-top: 8px; } .resultados button { display: grid; text-align: left; padding: 7px 8px; }
+.resultados span { font-weight: 400; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .resultados p, .resultados small { padding: 6px 8px; } .resultados small { color: var(--suave); }
+.lateral button:not(.principal):hover:enabled { background: var(--realce); } .lateral .contorno { margin-top: 12px; padding: 6px 12px; }
+.lateral li span { overflow-wrap: anywhere; } .lateral input[type=checkbox] { width: 17px; height: 17px; flex: none; } .mapas { margin-bottom: 6px; }
+.linha { display: flex; align-items: center; gap: 4px; } .lateral .lugares { margin: 0; } .lugares .lugares { margin-left: 14px !important; } .ir { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 5px 6px; text-align: left; font-weight: 500; overflow-wrap: anywhere; }
 .cor { display: grid; flex: none; background: var(--ameixa); border-radius: 7px; padding: 2px; }
 .mapas li { padding: 7px 0; } .mapas .marcar, .relevo { font-weight: 500; }
 .mapas .acoes { display: flex; align-items: center; margin-top: 3px; } .mapas .acoes input { flex: 1; min-width: 0; } .mapas .acoes button { padding: 3px 8px; }
 
-.palco { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.palco { display: grid; grid-template-rows: 42px minmax(0, 1fr); min-width: 0; min-height: 0; }
+.ferramentas { display: flex; align-items: center; gap: 2px; padding: 0 8px; background: var(--fundo); color: var(--texto); border-bottom: 1px solid var(--linha); border-left: 1px solid var(--linha); overflow: hidden; }
+.ferramentas button { display: flex; align-items: center; gap: 7px; padding: 5px 10px; white-space: nowrap; font-size: 14px; font-weight: 500; } .ferramentas button:hover { background: var(--realce); }
+.ferramentas [aria-pressed=true] { background: var(--coral) !important; color: var(--ameixa); } .ferramentas hr { width: 1px; height: 22px; border: 0; margin: 0 6px; background: var(--linha); }
+.vista { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
 .cena { position: absolute; inset: 0; background: #000; } .cena .cesium-widget, .cena canvas { width: 100%; height: 100%; }
-.ferramentas { position: absolute; top: 12px; left: 50%; translate: -50%; display: flex; gap: 2px; padding: 4px; background: var(--ameixa); border-radius: 14px; }
-.ferramentas button { display: flex; align-items: center; gap: 7px; padding: 7px 11px; white-space: nowrap; font-size: 14px; border-radius: 10px; }
-.ferramentas button:hover { background: var(--ameixa-claro); } .ferramentas [aria-pressed=true] { background: var(--coral) !important; color: var(--ameixa); }
 .desenho, .aviso { position: absolute; left: 50%; translate: -50%; background: var(--fundo); color: var(--texto); border-radius: 14px; box-shadow: 0 6px 22px rgb(20 5 28 / .4); }
-.desenho { top: 70px; padding: 12px 14px; display: grid; gap: 10px; min-width: 260px; } .desenho dl { display: flex; gap: 26px; } .desenho dt { font-size: 13px; } .desenho dd { margin: 0; font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.desenho { top: 14px; padding: 12px 14px; display: grid; gap: 10px; min-width: 260px; } .desenho dl { display: flex; gap: 26px; } .desenho dt { font-size: 13px; } .desenho dd { margin: 0; font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .desenho .acoes { display: flex; justify-content: flex-end; gap: 4px; } .desenho .acoes button { padding: 6px 11px; white-space: nowrap; }
 .aviso { bottom: 40px; padding: 10px 16px; display: flex; align-items: center; gap: 10px; } .aviso button { text-decoration: underline; }
-.controles { position: absolute; right: 14px; bottom: 34px; display: grid; padding: 4px; background: var(--ameixa); border-radius: 14px; }
+.controles { position: absolute; right: 14px; top: 14px; display: grid; padding: 4px; background: var(--ameixa); border-radius: 14px; }
 .controles button { width: 38px; height: 38px; padding: 0; font-size: 17px; border-radius: 10px; } .controles button:hover { background: var(--ameixa-claro); }
 .agulha { display: grid; line-height: 1; color: var(--coral); font-size: 13px; } .agulha small { color: var(--creme); font-size: 12px; }
 textarea { font: inherit; font-weight: 400; color: inherit; padding: 9px 11px; border: 1px solid var(--borda); border-radius: 9px; resize: vertical; background: var(--campo); }
@@ -105,3 +108,10 @@ dialog .acoes { display: flex; justify-content: flex-end; gap: 8px; }
 .configuracoes .marcar { font-weight: 400; } .contorno { border: 1px solid var(--borda); } .contorno:hover:enabled { background: var(--realce); }
 .atualizacoes { display: grid; gap: 8px; justify-items: start; margin-top: 10px; } .atualizacoes ul { list-style: disc; padding-left: 20px; max-height: 120px; overflow-y: auto; }
 .limite { color: var(--sol); font-weight: 600; }
+.seta { padding: 2px 5px; flex: none; } .alvo { outline: 2px dashed var(--coral); outline-offset: -2px; border-radius: 8px; } .ir > svg { flex: none; }
+.ligacao { border-top: 1px solid var(--linha); margin-top: 8px; padding-top: 6px; } .nota { font-size: 13px; color: var(--suave); } .ligacao .nota, .ligacao .erro { padding-left: 24px; font-size: 13px; }
+.botoes { display: flex; gap: 8px; } .aviso { max-width: min(620px, 90%); } .descricao { white-space: pre-line; max-height: 220px; overflow-y: auto; overflow-wrap: anywhere; }
+.modos { display: grid; gap: 8px; } .modos label { display: flex; align-items: start; gap: 9px; } .modos input { margin-top: 4px; } .modos small { display: block; font-weight: 400; font-size: 13px; }
+.atributos { max-height: 200px; overflow: auto; border: 1px solid var(--linha); border-radius: 9px; } .atributos table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.atributos th, .atributos td { text-align: left; padding: 5px 9px; border-bottom: 1px solid var(--linha); overflow-wrap: anywhere; vertical-align: top; } .endereco { overflow-wrap: anywhere; font-size: 13px; }
+.recuo { padding-left: 25px; }

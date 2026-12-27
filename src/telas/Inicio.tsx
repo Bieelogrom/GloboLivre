@@ -72,7 +72,7 @@ export function Inicio({ config, aoAbrir, aoConfigurar }: { config: Config; aoAb
         if (la === null || lo === null) throw new Error('Digite a latitude (até 90) e a longitude (até 180) em graus decimais, como -23,55.');
         camera = { lat: la, lon: lo, altura: 50_000, direcao: 0, inclinacao: -90 };
       }
-      return api.criar({ formato: 'globolivre-projeto', versao: VERSAO, nome, mapas, lugares: [], camera, ...op });
+      return api.criar({ formato: 'globolivre-projeto', versao: VERSAO, nome, mapas, pastas: [], lugares: [], ligacoes: [], camera, ...op });
     });
   }
 

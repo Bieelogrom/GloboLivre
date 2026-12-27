@@ -35,7 +35,7 @@ Um projeto guarda os mapas importados, os lugares, a posição da câmera e as c
 | 1.3 | Exagero vertical do relevo | P2 |
 | 1.4 | Atmosfera | P2 |
 | 1.5 | Luz do sol conforme data e hora | P2 |
-| 1.6 | Prédios 3D | P2 |
+| 1.6 | Prédios 3D de uma fonte mundial (importados estão em 5.24) | P2 |
 | 1.7 | Superfície da água | P3 |
 | 1.8 | Malha 3D fotorrealista de cidades | P3 |
 | 1.9 | Árvores 3D | P3 |
@@ -88,14 +88,52 @@ Um projeto guarda os mapas importados, os lugares, a posição da câmera e as c
 | 5.2 | Adicionar KML e KMZ por endereço HTTP/HTTPS, importando uma cópia editável | P1 |
 | 5.11 | Manter um KML/KMZ ligado ao endereço, com botão "Atualizar" e intervalo opcional | P1 |
 | 5.12 | Seguir links de rede dentro do KML, com limite de quantidade | P1 |
-| 5.3 | GeoJSON | P2 |
-| 5.4 | Shapefile | P2 |
 | 5.5 | GPX | P2 |
 | 5.6 | CSV e TXT com coordenadas | P2 |
-| 5.7 | GeoTIFF e outros rasters, com reprojeção | P2 |
-| 5.8 | Camadas WMS | P2 |
-| 5.9 | MapInfo TAB e DGN | P3 |
-| 5.10 | GeoPackage, WMTS e 3D Tiles | P2 |
+| 5.8 | Camadas WMS e WMTS | P2 |
+| 5.9 | DGN | P3 |
+
+### Requisitos funcionais: formatos obrigatórios
+
+O programa **deve** abrir e exibir no globo todos os formatos abaixo, usados na entrega de dados geográficos
+profissionais.
+
+| # | O programa deve abrir | Tipo | Prioridade |
+|---|---|---|---|
+| 5.3 | GeoJSON | Vetor | P1 |
+| 5.4 | Shapefile (`.shp` com `.dbf`, `.shx` e `.prj`, solto ou em `.zip`) | Vetor | P1 |
+| 5.13 | GeoPackage (`.gpkg`) | Vetor | P1 |
+| 5.14 | MapInfo (`.tab` e `.mif`/`.mid`) | Vetor | P1 |
+| 5.7 | GeoTIFF: imagem, elevação em 32 bits e classes | Raster | P1 |
+| 5.15 | PNG georreferenciado (com `.pgw`), ou posicionado à mão | Raster | P1 |
+| 5.16 | Grade raster de planejamento de rádio (binário com arquivo de índice) | Raster | P1 |
+| 5.10 | 3D Tiles, por arquivo local ou endereço HTTP | 3D | P1 |
+| 5.17 | glTF binário (`.glb`) | 3D | P1 |
+| 5.18 | OBJ, com materiais e texturas | 3D | P1 |
+| 5.19 | USD (`.usd`, `.usdc`, `.usdz`) | 3D | P1 |
+
+KML também é obrigatório e está no item 5.1.
+
+O programa **deve** também:
+
+| # | Requisito | Prioridade |
+|---|---|---|
+| 5.20 | Ler o sistema de coordenadas do arquivo e converter, incluindo UTM por código EPSG; se faltar, perguntar | P1 |
+| 5.21 | Pedir a posição, a rotação e a escala de modelos 3D que não trazem coordenadas | P1 |
+| 5.22 | Usar elevação importada (terreno e superfície) como relevo do globo | P1 |
+| 5.23 | Mostrar uso do solo com cor e legenda por classe | P1 |
+| 5.24 | Erguer prédios a partir do contorno e do atributo de altura | P1 |
+| 5.25 | Mostrar vias, muros e árvores, com altura quando houver | P1 |
+| 5.26 | Mostrar rasters de densidade, como população, com escala de cores | P1 |
+| 5.27 | Consultar os atributos de um elemento ao clicar | P1 |
+| 5.28 | Abrir arquivos grandes sem travar a janela, com progresso e opção de cancelar | P1 |
+| 5.29 | Dizer com clareza o que não pôde ser lido em um arquivo | P1 |
+
+**Andamento:** KML e KMZ (5.1, 5.2, 5.11 e 5.12), GeoJSON em WGS 84 (5.3) e pastas (4.3) já funcionam, com atributos ao
+clicar (5.27) e aviso do que não foi lido (5.29). Do KML ainda não aparecem imagens sobrepostas, modelos 3D, passeios, ícones
+próprios e alturas acima do chão. Cada importação lê até 10 mil lugares.
+
+Um formato só conta como pronto depois de testado com um arquivo real, conferindo posição, atributos e cores.
 
 ## 6. Medição e análise
 
@@ -176,8 +214,8 @@ Um projeto guarda os mapas importados, os lugares, a posição da câmera e as c
 | 13.1 | Importar um mapa da web e exibi-lo no globo, colando a URL (XYZ/TMS) | P1 |
 | 13.2 | Catálogo de mapas prontos para adicionar com um clique | P1 |
 | 13.3 | Várias camadas de mapa: ordem, transparência, mostrar/ocultar | P1 |
-| 13.4 | Importar mapas por WMS e WMTS (junta 5.8 e parte de 5.10) | P2 |
-| 13.5 | Importar mapa de arquivo local: MBTiles, PMTiles, GeoTIFF (junta 5.7) | P2 |
+| 13.4 | Importar mapas por WMS e WMTS (mesmo que 5.8) | P2 |
+| 13.5 | Importar mapa de arquivo local: MBTiles e PMTiles (GeoTIFF está em 5.7) | P2 |
 | 13.6 | Importar fonte de relevo por URL | P2 |
 | 13.7 | Exportar e importar a lista de mapas, para compartilhar | P2 |
 

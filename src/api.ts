@@ -12,7 +12,10 @@ export interface Api {
   mudarConfig(p: Partial<Config>): Promise<void>;
   procurarAtualizacao(): Promise<Atualizacao>;
   aplicarAtualizacao(): Promise<void>;
-  salvarImagem(png: ArrayBuffer, nome: string): Promise<string | null>;
+  salvarArquivo(bytes: ArrayBuffer | Uint8Array, nome: string, tipo: 'png' | 'kml' | 'kmz'): Promise<string | null>;
+  escolherDados(): Promise<{ nome: string; bytes: ArrayBuffer } | null>;
+  /** `origem` é o endereço do arquivo que apontou para este; null quando foi digitado pela pessoa. */
+  baixar(url: string, origem: string | null): Promise<{ url: string; bytes: ArrayBuffer }>;
   aoFechar(salvarAgora: () => Promise<void>): () => void;
 }
 declare global { interface Window { globolivre: Api } }

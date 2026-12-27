@@ -1,70 +1,7 @@
-// Usa o programa de verdade, com perfil e arquivos temporários. Só as janelas de arquivo do sistema são simuladas.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import electron from 'electron';
-
-const pasta = mkdtempSync(path.join(tmpdir(), 'globolivre-'));
-const saida = 'teste/saida';
-mkdirSync(saida, { recursive: true });
-const arquivo = path.join(pasta, 'Teste.globolivre');
-mkdirSync(path.join(pasta, 'perfil'));
-const arquivoConfig = path.join(pasta, 'perfil', 'config.json');
-writeFileSync(arquivoConfig, JSON.stringify({ tema: 'claro', procurarAtualizacoes: false })); // o teste não mexe no repositório
-const espera = (ms) => new Promise((r) => setTimeout(r, ms));
-const ler = () => JSON.parse(readFileSync(arquivo, 'utf8'));
-
-async function ate(oque, f, limite = 12_000) {
-  const fim = Date.now() + limite;
-  for (;;) {
-    let v; try { v = await f(); } catch { /* ainda não */ }
-    if (v) return v;
-    if (Date.now() > fim) throw new Error(`Tempo esgotado: ${oque}`);
-    await espera(100);
-  }
-}
-async function conectar(porta, tipo) {
-  const alvo = await ate(`porta ${porta}`, async () => (await (await fetch(`http://127.0.0.1:${porta}/json`)).json()).find((t) => t.type === tipo));
-  const ws = new WebSocket(alvo.webSocketDebuggerUrl);
-  await new Promise((ok, erro) => { ws.onopen = ok; ws.onerror = erro; });
-  let id = 0; const espera = new Map(); const erros = [];
-  ws.onmessage = ({ data }) => {
-    const d = JSON.parse(data);
-    if (d.id) espera.get(d.id)?.(d.result ?? d);
-    else if (d.method === 'Runtime.exceptionThrown') erros.push(d.params.exceptionDetails.exception?.description);
-    else if (d.method === 'Log.entryAdded' && d.params.entry.level === 'error') erros.push(d.params.entry.text + ' ' + (d.params.entry.url ?? ''));
-  };
-  const c = (method, params = {}) => new Promise((ok) => { espera.set(++id, ok); ws.send(JSON.stringify({ id, method, params })); });
-  const js = async (expression, extra = {}) => {
-    const r = await c('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true, ...extra });
-    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description);
-    return r.result?.value;
-  };
-  await c('Runtime.enable'); if (tipo === 'page') await c('Log.enable');
-  return { c, js, erros, fechar: () => ws.close() };
-}
-async function abrirPrograma() {
-  const p = spawn(electron, ['--inspect=9340', '.', '--remote-debugging-port=9341', `--user-data-dir=${path.join(pasta, 'perfil')}`, '--user-agent=map-viewer-test/0.1'], { stdio: 'ignore' });
-  const fim = new Promise((ok) => p.on('exit', ok));
-  const main = await conectar(9340, 'node'), tela = await conectar(9341, 'page');
-  const el = `process.mainModule.require('electron')`;
-  await main.js(`${el}.dialog.showSaveDialog=async(j,o)=>{globalThis.sugerido=o.defaultPath;return {canceled:false,filePath:o.defaultPath.endsWith('.png')?${JSON.stringify(path.join(pasta, 'foto.png'))}:${JSON.stringify(arquivo)}}};
-    ${el}.dialog.showOpenDialog=async()=>({canceled:true,filePaths:[]});
-    ${el}.dialog.showMessageBox=async()=>{globalThis.avisou=true;return {response:1}};0`);
-  const foto = async (n) => writeFileSync(`${saida}/${n}.png`, Buffer.from((await tela.c('Page.captureScreenshot')).data, 'base64'));
-  const clicar = (texto) => tela.js(`(()=>{const b=[...document.querySelectorAll('dialog[open] button, button')].find(b=>b.textContent.trim()===${JSON.stringify(texto)});if(!b)throw Error('sem botão ${texto}');b.click()})()`);
-  const digitar = (sel, v) => tela.js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});const P=e.tagName==='SELECT'?HTMLSelectElement:HTMLInputElement;Object.getOwnPropertyDescriptor(P.prototype,'value').set.call(e,${JSON.stringify(v)});e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}))})()`);
-  const texto = () => tela.js('document.body.innerText');
-  const contem = (t) => ate(`texto "${t}"`, async () => (await texto()).includes(t));
-  const encerrar = async () => {
-    await main.js(`setTimeout(()=>${el}.BrowserWindow.getAllWindows()[0].close(),50);0`);
-    tela.fechar(); main.fechar();
-    await Promise.race([fim, espera(8000).then(() => { throw new Error('O programa não fechou'); })]);
-  };
-  return { p, main, tela, foto, clicar, digitar, contem, texto, encerrar };
-}
+import { abrirPrograma, arquivo, arquivoConfig, ate, espera, ler, limpar, pasta, saida } from './programa.mjs';
 
 let a;
 try {
@@ -118,6 +55,9 @@ try {
   const tecla = (key) => a.tela.js(`document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'${key}',bubbles:true}))`);
   const lugares = () => ler().lugares;
   await espera(1500);
+  await a.clicar('Ver'); await a.contem('Norte para cima'); await a.foto('8-menu'); await a.clicar('✓Painel lateral');
+  await ate('ocultar painel', () => a.tela.js(`!document.querySelector('.lateral')`)); await a.clicar('Ver'); await a.clicar('Painel lateral');
+  await ate('mostrar painel', () => a.tela.js(`!!document.querySelector('.lateral')`)); await espera(800); console.log('ok  menus e painel');
   await a.clicar('Marcador'); await clique(560, 300); await a.contem('Novo lugar');
   await a.digitar('dialog[open] [name=nome]', 'Mirante'); await a.clicar('Guardar'); await ate('marcador', () => lugares()[0]?.nome === 'Mirante');
   await a.clicar('Caminho'); await clique(600, 520); await clique(700, 560); await clique(800, 520); await tecla('Backspace'); await clique(820, 540);
@@ -133,9 +73,10 @@ try {
   await espera(1000); // parado de propósito: a foto não pode sair em branco
   await a.clicar('Salvar imagem'); await ate('imagem', () => readFileSync(path.join(pasta, 'foto.png')).length > 50_000);
   writeFileSync(`${saida}/5-imagem.png`, readFileSync(path.join(pasta, 'foto.png'))); 
+  const pino = await a.tela.js(`(()=>{const r=document.querySelector('.cena').getBoundingClientRect();return [560-r.left-15,300-r.top-40]})()`);
   const cor = await a.tela.js(`(async()=>{const b=await createImageBitmap(await (await fetch('data:image/png;base64,${readFileSync(path.join(pasta, 'foto.png')).toString('base64')}')).blob());
     const c=new OffscreenCanvas(b.width,b.height).getContext('2d');c.drawImage(b,0,0);const k=b.width/document.querySelector('.cena').clientWidth;
-    const d=c.getImageData(Math.round(275*k),Math.round(205*k),Math.round(30*k),Math.round(40*k)).data;let n=0;
+    const d=c.getImageData(Math.round(${pino[0]}*k),Math.round(${pino[1]}*k),Math.round(30*k),Math.round(40*k)).data;let n=0;
     for(let i=0;i<d.length;i+=4)if(d[i]>240&&Math.abs(d[i+1]-82)<12&&Math.abs(d[i+2]-48)<12)n++;return n})()`);
   assert.ok(cor > 100, `o alfinete precisa aparecer na foto (${cor} pontos coral)`); console.log('ok  salvar imagem, com o alfinete');
   const buscarPor = async (t) => { await a.digitar('[name=busca]', t); await a.tela.js(`document.querySelector('.busca').requestSubmit()`); };
@@ -164,4 +105,4 @@ try {
 } catch (e) {
   console.error('FALHOU:', e.message, '\nerros da tela:', a?.tela.erros);
   await a?.foto('falha').catch(() => {}); a?.p.kill(); process.exitCode = 1;
-} finally { await espera(300); rmSync(pasta, { recursive: true, force: true, maxRetries: 5 }); }
+} finally { await limpar(); }

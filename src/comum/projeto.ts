@@ -1,6 +1,6 @@
 // Formato do projeto, usado pela janela e pelo processo principal. Sem dependências.
 export const EXTENSAO = 'globolivre';
-export const VERSAO = 1;
+export const VERSAO = 2; // 2: pastas, dados ligados, furos e atributos
 
 export type Unidades = 'metrico' | 'imperial' | 'nautico';
 export type Coordenadas = 'decimal' | 'gms' | 'gm';
@@ -14,12 +14,16 @@ export type TipoLugar = 'ponto' | 'caminho' | 'poligono';
 export type Posicao = [lon: number, lat: number];
 export interface Lugar {
   id: string; tipo: TipoLugar; nome: string; descricao: string; cor: string; visivel: boolean; pontos: Posicao[];
+  pasta: string | null; furos?: Posicao[][]; atributos?: Record<string, string>;
 }
+export interface Pasta { id: string; nome: string; pai: string | null; visivel: boolean }
+/** Dados que continuam na fonte; o projeto guarda só o endereço. Intervalo em minutos, 0 para não repetir. */
+export interface Ligacao { id: string; nome: string; url: string; intervalo: number; visivel: boolean }
 export const MINIMO: Record<TipoLugar, number> = { ponto: 1, caminho: 2, poligono: 3 };
 export interface Projeto {
   formato: 'globolivre-projeto'; versao: number; nome: string;
   mapas: Mapa[]; // o primeiro fica por cima
-  lugares: Lugar[];
+  pastas: Pasta[]; lugares: Lugar[]; ligacoes: Ligacao[];
   relevo: boolean; unidades: Unidades; coordenadas: Coordenadas; camera: Camera;
 }
 export interface Recente { caminho: string; nome: string; aberto: number; existe: boolean }
@@ -41,6 +45,45 @@ export function erroUrlMapa(url: string): string | null {
   if (!url.includes('{z}') || !url.includes('{x}') || !(url.includes('{y}') || url.includes('{-y}')))
     return 'O endereço precisa conter {z}, {x} e {y}.';
   return null;
+}
+
+export const erroUrlDados = (url: string): string | null => {
+  try { if (/^https?:$/.test(new URL(url).protocol)) return null; } catch { /* mesmo aviso */ }
+  return 'O endereço precisa começar com https:// ou http://.';
+};
+
+/** A pasta e todas as que estão dentro dela. */
+export function descendentes(pastas: Pasta[], id: string): Set<string> {
+  const filhos = new Map<string | null, string[]>();
+  for (const p of pastas) filhos.set(p.pai, [...(filhos.get(p.pai) ?? []), p.id]);
+  const saida = new Set([id]);
+  for (const x of saida) for (const f of filhos.get(x) ?? []) saida.add(f);
+  return saida;
+}
+
+/** Lugares escondidos porque alguma pasta acima deles está desmarcada. */
+export function escondidos(pastas: Pasta[], lugares: Lugar[]): Set<string> {
+  const fora = new Set<string>();
+  for (const p of pastas) if (!p.visivel && !fora.has(p.id)) for (const d of descendentes(pastas, p.id)) fora.add(d);
+  return new Set(fora.size ? lugares.filter((l) => l.pasta && fora.has(l.pasta)).map((l) => l.id) : []);
+}
+
+const posicoes = (v: unknown): Posicao[] => (Array.isArray(v) ? v : []).filter((p): p is Posicao =>
+  Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90)
+  .map(([lon, lat]): Posicao => [lon, lat]);
+
+function lerPastas(v: unknown, unico: (v: unknown, padrao: string) => string): Pasta[] {
+  const pastas = (Array.isArray(v) ? v : []).map((bruto, i): Pasta => {
+    const p = objeto(bruto);
+    return { id: unico(p.id, `pasta-${i}`), nome: texto(p.nome, 'Pasta sem nome', 120), pai: typeof p.pai === 'string' ? p.pai : null, visivel: p.visivel !== false };
+  });
+  // Pai que não existe ou que daria volta em si mesmo: a pasta sobe para o primeiro nível.
+  const porId = new Map(pastas.map((p) => [p.id, p]));
+  for (const p of pastas) {
+    const vistos = new Set([p.id]);
+    for (let x = p.pai; x !== null; x = porId.get(x)!.pai) if (!porId.has(x) || vistos.has(x)) { p.pai = null; break; } else vistos.add(x);
+  }
+  return pastas;
 }
 
 /** Confere e normaliza o conteúdo de um arquivo: nada do que vem de fora é usado sem passar por aqui. */
@@ -67,20 +110,32 @@ export function lerProjeto(dados: unknown): Projeto {
       nivelMax: Math.round(numero(m.nivelMax, 19, 0, 24)), alfa: numero(m.alfa, 1, 0, 1), visivel: m.visivel !== false,
     };
   });
+  const pastas = lerPastas(d.pastas, unico);
+  const idsPastas = new Set(pastas.map((p) => p.id));
   const lugares = (Array.isArray(d.lugares) ? d.lugares : []).map((bruto, i): Lugar => {
     const l = objeto(bruto);
     const tipo = opcao(l.tipo, ['ponto', 'caminho', 'poligono'], 'ponto');
-    const pontos = (Array.isArray(l.pontos) ? l.pontos : []).filter((p): p is Posicao =>
-      Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90)
-      .map(([lon, lat]): Posicao => [lon, lat]);
+    const pontos = posicoes(l.pontos);
+    const furos = tipo === 'poligono' && Array.isArray(l.furos) ? l.furos.map(posicoes).filter((f) => f.length > 2) : [];
+    const atributos = Object.entries(l.atributos && typeof l.atributos === 'object' ? l.atributos : {}).slice(0, 200)
+      .map(([k, x]) => [k.slice(0, 200), String(x).slice(0, 2000)]);
     if (pontos.length < MINIMO[tipo]) throw new Error(`Lugar ${i + 1}: faltam coordenadas válidas.`);
     return {
       id: unico(l.id, `lugar-${i}`), tipo, pontos, nome: texto(l.nome, 'Lugar sem nome', 120), descricao: texto(l.descricao, '', 5000),
       cor: typeof l.cor === 'string' && /^#[0-9a-f]{6}$/i.test(l.cor) ? l.cor : '#FF5230', visivel: l.visivel !== false,
+      pasta: typeof l.pasta === 'string' && idsPastas.has(l.pasta) ? l.pasta : null,
+      ...(furos.length && { furos }), ...(atributos.length && { atributos: Object.fromEntries(atributos) as Record<string, string> }),
     };
   });
+  const ligacoes = (Array.isArray(d.ligacoes) ? d.ligacoes : []).slice(0, 50).map((bruto, i): Ligacao => {
+    const l = objeto(bruto);
+    const url = texto(l.url, '', 2000);
+    const erro = erroUrlDados(url);
+    if (erro) throw new Error(`Dados ligados ${i + 1}: ${erro}`);
+    return { id: unico(l.id, `ligacao-${i}`), url, nome: texto(l.nome, 'Dados ligados', 120), intervalo: Math.round(numero(l.intervalo, 0, 0, 1440)), visivel: l.visivel !== false };
+  });
   return {
-    formato: 'globolivre-projeto', versao: VERSAO, nome: texto(d.nome, 'Projeto sem nome', 120), mapas, lugares,
+    formato: 'globolivre-projeto', versao: VERSAO, nome: texto(d.nome, 'Projeto sem nome', 120), mapas, pastas, lugares, ligacoes,
     relevo: d.relevo === true,
     unidades: opcao(d.unidades, ['metrico', 'imperial', 'nautico'], 'metrico'),
     coordenadas: opcao(d.coordenadas, ['decimal', 'gms', 'gm'], 'decimal'),

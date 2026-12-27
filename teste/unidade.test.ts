@@ -16,7 +16,7 @@ const base = { formato: 'globolivre-projeto', versao: 1, nome: 'P', mapas: [mapa
 
 test('recusa arquivos que não são projetos', () => {
   for (const v of [null, [], 'x', {}, { formato: 'outro', versao: 1 }]) assert.throws(() => lerProjeto(v), /não é um projeto/);
-  assert.throws(() => lerProjeto({ ...base, versao: 2 }), /versão mais nova/);
+  assert.throws(() => lerProjeto({ ...base, versao: 3 }), /versão mais nova/);
   assert.throws(() => lerProjeto({ ...base, mapas: [{ ...mapa, url: 'file:///c/{z}/{x}/{y}' }] }), /Mapa 1/);
 });
 test('normaliza valores fora do limite e ids repetidos', () => {

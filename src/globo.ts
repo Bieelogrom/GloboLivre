@@ -1,6 +1,6 @@
 import {
   BoundingSphere, Cartesian2, Cartesian3, Cartographic, CesiumWidget, Color, Credit, CreditDisplay, EllipsoidTerrainProvider, Entity,
-  HeadingPitchRange, HeightReference, ImageryLayer, LabelStyle, Math as CMath, Rectangle, ScreenSpaceEventHandler, ScreenSpaceEventType,
+  HeadingPitchRange, HeightReference, ImageryLayer, LabelGraphics, LabelStyle, Math as CMath, PolygonHierarchy, Rectangle, ScreenSpaceEventHandler, ScreenSpaceEventType,
   UrlTemplateImageryProvider, VerticalOrigin,
 } from 'cesium';
 import { creditoDe, doCatalogo } from './comum/catalogo';
@@ -34,6 +34,8 @@ function alfinete(cor: string) {
 }
 
 /** Único lugar que conhece o CesiumJS: o resto do programa fala com esta classe. */
+const MUITOS = 300;
+
 export class GloboVivo {
   private widget: CesiumWidget;
   private entrada: ScreenSpaceEventHandler;
@@ -42,6 +44,11 @@ export class GloboVivo {
   private quadro = 0;
   private mouse: Cartesian2 | null = null;
   private desenhados = new Map<string, Lugar>();
+  private comNome = new Set<string>();
+  private ocultos: ReadonlySet<string> = new Set();
+  private fila: Lugar[] = [];
+  private muitos = false;
+  private quadroFila = 0;
   private temporarios: Entity[] = [];
   private desenhando = false;
 
@@ -79,7 +86,7 @@ export class GloboVivo {
     }, ScreenSpaceEventType.LEFT_CLICK);
     this.entrada.setInputAction(() => { if (this.desenhando) avisos.fimDoDesenho(); }, ScreenSpaceEventType.LEFT_DOUBLE_CLICK);
     // Com o mouse parado, o lugar sob ele muda quando a câmera anda ou o relevo termina de carregar.
-    camera.moveEnd.addEventListener(() => this.atualizarPonteiro());
+    camera.moveEnd.addEventListener(() => { this.atualizarPonteiro(); this.nomearVisiveis(); });
     scene.globe.tileLoadProgressEvent.addEventListener((faltam: number) => { if (faltam === 0) this.atualizarPonteiro(); });
   }
 
@@ -170,7 +177,10 @@ export class GloboVivo {
     scene.requestRender();
   }
 
-  voarPara(pontos: Posicao[]) {
+  voarPara(todos: Posicao[]) {
+    if (!todos.length) return;
+    const passo = Math.ceil(todos.length / 500); // amostra: basta para enquadrar
+    const pontos = todos.filter((_, i) => i % passo === 0);
     const { scene, camera } = this.widget;
     const esfera = BoundingSphere.fromPoints(pontos.map(([lon, lat]) =>
       Cartesian3.fromDegrees(lon, lat, scene.globe.getHeight(Cartographic.fromDegrees(lon, lat)) ?? 0)));
@@ -186,14 +196,62 @@ export class GloboVivo {
     this.widget.scene.requestRender();
   }
 
-  /** Só recria no globo os lugares que mudaram. */
-  lugares(lista: Lugar[]) {
+  /** Só recria no globo os lugares que mudaram. `ocultos` são os que estão em pastas desmarcadas. */
+  lugares(lista: Lugar[], ocultos: ReadonlySet<string>) {
     const { entities } = this.widget;
     const novos = new Map(lista.map((l) => [l.id, l]));
-    for (const [id, l] of this.desenhados) if (novos.get(id) !== l) entities.removeById(id);
-    for (const l of lista) if (this.desenhados.get(l.id) !== l) entities.add(this.entidade(l));
-    this.desenhados = novos;
+    entities.suspendEvents();
+    for (const [id, l] of this.desenhados) if (novos.get(id) !== l) { entities.removeById(id); this.desenhados.delete(id); this.comNome.delete(id); }
+    this.ocultos = ocultos;
+    const muitos = lista.length > MUITOS;
+    if (muitos !== this.muitos) { this.muitos = muitos; for (const l of this.desenhados.values()) this.nomear(l, !muitos); }
+    for (const l of this.desenhados.values()) entities.getById(l.id)!.show = l.visivel && !ocultos.has(l.id);
+    this.fila = lista.filter((l) => !this.desenhados.has(l.id));
+    entities.resumeEvents();
+    this.desenharFila(MUITOS);
+  }
+
+  /** Muitos lugares entram aos poucos: achar a altura do chão de todos no mesmo quadro travaria a tela. */
+  private desenharFila(quantos: number) {
+    if (this.widget.isDestroyed()) return;
+    const { entities } = this.widget;
+    entities.suspendEvents();
+    for (const l of this.fila.splice(0, quantos)) {
+      entities.add(this.entidade(l)).show = l.visivel && !this.ocultos.has(l.id);
+      this.desenhados.set(l.id, l);
+      if (!this.muitos) this.nomear(l, true);
+    }
+    entities.resumeEvents();
     this.redesenharPorUmTempo();
+    cancelAnimationFrame(this.quadroFila);
+    if (this.fila.length) this.quadroFila = requestAnimationFrame(() => this.desenharFila(100));
+    else this.nomearVisiveis();
+  }
+
+  /** Com muitos lugares, só mostra nomes quando poucos deles estão à vista. */
+  private nomearVisiveis() {
+    if (!this.muitos || this.fila.length) return;
+    const vista = this.widget.camera.computeViewRectangle();
+    const perto = new Set<string>();
+    if (vista) for (const l of this.desenhados.values()) {
+      if (l.tipo !== 'ponto' || !l.visivel || this.ocultos.has(l.id)) continue;
+      if (Rectangle.contains(vista, Cartographic.fromDegrees(...l.pontos[0]))) perto.add(l.id);
+      if (perto.size > 150) { perto.clear(); break; }
+    }
+    for (const id of [...this.comNome]) if (!perto.has(id)) this.nomear(this.desenhados.get(id)!, false);
+    for (const id of perto) if (!this.comNome.has(id)) this.nomear(this.desenhados.get(id)!, true);
+    this.redesenharPorUmTempo();
+  }
+
+  private nomear(l: Lugar, sim: boolean) {
+    const e = this.widget.entities.getById(l.id);
+    if (!e || l.tipo !== 'ponto') return;
+    if (sim) this.comNome.add(l.id); else this.comNome.delete(l.id);
+    e.label = sim ? new LabelGraphics({
+      text: l.nome, font: '600 15px "Segoe UI", sans-serif', style: LabelStyle.FILL_AND_OUTLINE, fillColor: Color.fromCssColorString('#FFF3DC'),
+      outlineColor: Color.fromCssColorString('#2B0F3A'), outlineWidth: 4, pixelOffset: new Cartesian2(0, 6), verticalOrigin: VerticalOrigin.TOP,
+      heightReference: HeightReference.CLAMP_TO_GROUND, disableDepthTestDistance: SEMPRE_A_FRENTE,
+    }) : undefined;
   }
 
   /** Ícones e linhas ficam prontos alguns quadros depois: sem isto, só apareceriam no próximo movimento. */
@@ -210,23 +268,18 @@ export class GloboVivo {
   private entidade(l: Lugar): Entity.ConstructorOptions {
     const cor = Color.fromCssColorString(l.cor);
     const posicoes = l.pontos.map(([lon, lat]) => Cartesian3.fromDegrees(lon, lat));
-    const comum = { id: l.id, show: l.visivel };
+    const comum = { id: l.id };
     if (l.tipo === 'ponto') return {
       ...comum, position: posicoes[0],
       billboard: {
         image: alfinete(l.cor), scale: 0.5, verticalOrigin: VerticalOrigin.BOTTOM,
         heightReference: HeightReference.CLAMP_TO_GROUND, disableDepthTestDistance: SEMPRE_A_FRENTE,
       },
-      label: {
-        text: l.nome, font: '600 15px "Segoe UI", sans-serif', style: LabelStyle.FILL_AND_OUTLINE, fillColor: Color.fromCssColorString('#FFF3DC'),
-        outlineColor: Color.fromCssColorString('#2B0F3A'), outlineWidth: 4, pixelOffset: new Cartesian2(0, 6), verticalOrigin: VerticalOrigin.TOP,
-        heightReference: HeightReference.CLAMP_TO_GROUND, disableDepthTestDistance: SEMPRE_A_FRENTE,
-      },
     };
     const linha = l.tipo === 'poligono' ? [...posicoes, posicoes[0]] : posicoes;
     return {
       ...comum, polyline: { positions: linha, width: 4, material: cor, clampToGround: true },
-      polygon: l.tipo === 'poligono' ? { hierarchy: posicoes, material: cor.withAlpha(0.35) } : undefined,
+      polygon: l.tipo === 'poligono' ? { hierarchy: new PolygonHierarchy(posicoes, l.furos?.map((f) => new PolygonHierarchy(f.map(([lon, lat]) => Cartesian3.fromDegrees(lon, lat))))), material: cor.withAlpha(0.35) } : undefined,
     };
   }
 

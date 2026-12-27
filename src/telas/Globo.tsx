@@ -1,14 +1,20 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { api, mensagem } from '../api';
 import { CATALOGO, creditoDe, novoMapa, semMaisDetalhe } from '../comum/catalogo';
 import { buscar, type Resultado } from '../busca';
 import { medir } from '../comum/medidas';
 import {
-  erroUrlMapa, formatarAltura, formatarArea, formatarCoordenadas, formatarDistancia, MINIMO,
-  type Lugar, type Mapa, type Posicao, type Projeto, type TipoLugar,
+  descendentes, erroUrlMapa, escondidos, formatarAltura, formatarArea, formatarCoordenadas, formatarDistancia, MINIMO,
+  type Ligacao, type Lugar, type Mapa, type Pasta, type Posicao, type Projeto, type TipoLugar,
 } from '../comum/projeto';
+import { escreverKml, paraBytes, paraKmz, type Conteudo } from '../comum/dados';
 import { GloboVivo, type Ponto } from '../globo';
+import { importarArquivo, importarUrl } from '../importar';
+import { useLigacoes } from '../ligacoes';
+import { Arvore } from './Arvore';
+import { AdicionarDados, EditarLigacao, EditarPasta } from './Dados';
 import { Icone } from './Icone';
+import { Menu, type GrupoMenu } from './Menu';
 import { Opcoes } from './Opcoes';
 
 type Estado = 'salvo' | 'salvando' | 'erro';
@@ -42,6 +48,7 @@ function useSalvamento(projeto: React.RefObject<Projeto>) {
   return { estado, erro, agora, agendar };
 }
 
+const plural = (n: number) => (n === 1 ? '1 lugar' : `${n.toLocaleString('pt-BR')} lugares`);
 type Ferramenta = TipoLugar | 'medir';
 const FERRAMENTAS: { tipo: Ferramenta; nome: string; dica: string }[] = [
   { tipo: 'ponto', nome: 'Marcador', dica: 'Clique no lugar que quer marcar.' },
@@ -65,7 +72,26 @@ export default function Globo({ inicial, aoSair, aoConfigurar }: { inicial: Proj
   const [ferramenta, setFerramenta] = useState<Ferramenta | null>(null);
   const [pontos, setPontos] = useState<Posicao[]>([]);
   const [editando, setEditando] = useState<Lugar | null>(null);
-  const [aviso, setAviso] = useState<{ texto: string; desfazer?: () => void } | null>(null);
+  const [aviso, setAviso] = useState<{ texto: string; desfazer?: () => void; fixo?: boolean } | null>(null);
+  const [vendo, setVendo] = useState<Lugar | null>(null);
+  const [pasta, setPasta] = useState<Pasta | null>(null);
+  const [ligacao, setLigacao] = useState<Ligacao | null>(null);
+  const [adicionando, setAdicionando] = useState(false);
+  const [lendo, setLendo] = useState<AbortController | null>(null);
+  const { estados, atualizar } = useLigacoes(projeto.ligacoes);
+  // Tudo o que aparece no globo: lugares do projeto e os que vêm dos dados ligados.
+  const [noGlobo, ocultos] = useMemo(() => {
+    const todos = [...projeto.lugares], fora = escondidos(projeto.pastas, projeto.lugares);
+    for (const l of projeto.ligacoes) {
+      const c = estados[l.id]?.conteudo;
+      if (!c) continue;
+      todos.push(...c.lugares);
+      for (const id of l.visivel ? escondidos(c.pastas, c.lugares) : c.lugares.map((x) => x.id)) fora.add(id);
+    }
+    return [todos, fora];
+  }, [projeto.lugares, projeto.pastas, projeto.ligacoes, estados]);
+  const visiveis = useRef(noGlobo);
+  useEffect(() => { visiveis.current = noGlobo; });
 
   const mudar = useCallback((p: Partial<Projeto>) => {
     atual.current = { ...atual.current, ...p };
@@ -78,7 +104,7 @@ export default function Globo({ inicial, aoSair, aoConfigurar }: { inicial: Proj
     if (!ferramenta || ferramenta === 'medir') return;
     if (lista.length < MINIMO[ferramenta]) return;
     const nome = FERRAMENTAS.find((f) => f.tipo === ferramenta)!.nome;
-    setEditando({ id: crypto.randomUUID(), tipo: ferramenta, nome: `${nome} ${atual.current.lugares.length + 1}`, descricao: '', cor: '#FF5230', visivel: true, pontos: lista });
+    setEditando({ id: crypto.randomUUID(), tipo: ferramenta, nome: `${nome} ${atual.current.lugares.length + 1}`, descricao: '', cor: '#FF5230', visivel: true, pontos: lista, pasta: null });
     usar(null);
   }
   function marcar(p: Posicao) {
@@ -92,28 +118,33 @@ export default function Globo({ inicial, aoSair, aoConfigurar }: { inicial: Proj
   useEffect(() => { acoes.current = { marcar, concluir }; });
 
   useEffect(() => {
-    let primeira = true; // o primeiro aviso é a própria abertura, não um movimento
     const g = new GloboVivo(alvo.current!, inicial.camera, {
       vista: (altura, direcao, lat) => setVista({ altura, direcao, lat }), ponteiro: setPonto,
       falhaNoMapa: (id) => setFalhas((f) => (f.has(id) ? f : new Set(f).add(id))),
       camera: (camera) => {
-        if (primeira) { primeira = false; return; }
+        // Ao abrir, o globo avisa que parou na posição já gravada: isso não é uma mudança.
+        const c = atual.current.camera;
+        if (Math.abs(c.lat - camera.lat) < 1e-6 && Math.abs(c.lon - camera.lon) < 1e-6 && Math.abs(c.altura / camera.altura - 1) < 1e-4
+          && Math.abs(c.direcao - camera.direcao) < 0.01 && Math.abs(c.inclinacao - camera.inclinacao) < 0.01) return;
         atual.current = { ...atual.current, camera };
         agendar();
       },
       desenho: (p) => acoes.current.marcar(p), fimDoDesenho: () => acoes.current.concluir(),
-      lugar: (id) => setEditando(atual.current.lugares.find((l) => l.id === id) ?? null),
+      lugar: (id) => {
+        const meu = atual.current.lugares.find((l) => l.id === id);
+        if (meu) setEditando(meu); else setVendo(visiveis.current.find((l) => l.id === id) ?? null);
+      },
     });
     globo.current = g;
     return () => { globo.current = null; g.destruir(); };
   }, [inicial, agendar]);
   useEffect(() => { globo.current?.mapas(projeto.mapas); }, [projeto.mapas]);
   useEffect(() => { globo.current?.relevo(projeto.relevo); }, [projeto.relevo]);
-  useEffect(() => { globo.current?.lugares(projeto.lugares); }, [projeto.lugares]);
+  useEffect(() => { globo.current?.lugares(noGlobo, ocultos); }, [noGlobo, ocultos]);
   useEffect(() => { globo.current?.rascunho(ferramenta ? pontos : null, ferramenta === 'poligono'); }, [ferramenta, pontos]);
   useEffect(() => api.aoFechar(agora), [agora]);
   useEffect(() => {
-    if (!aviso) return;
+    if (!aviso || aviso.fixo) return;
     const t = setTimeout(() => setAviso(null), 8000);
     return () => clearTimeout(t);
   }, [aviso]);
@@ -140,7 +171,7 @@ export default function Globo({ inicial, aoSair, aoConfigurar }: { inicial: Proj
     try {
       const creditos = projeto.mapas.filter((m) => m.visivel && m.alfa > 0 && creditoDe(m)).map(creditoDe);
       if (projeto.relevo) creditos.push('Relevo: Terrain Tiles (Mapzen, AWS Open Data)');
-      const salvo = await api.salvarImagem(await globo.current!.imagem(creditos.join('  |  ')), projeto.nome);
+      const salvo = await api.salvarArquivo(await globo.current!.imagem(creditos.join('  |  ')), projeto.nome, 'png');
       if (salvo) setAviso({ texto: 'Imagem salva.' });
     } catch (e) { setAviso({ texto: mensagem(e) }); }
   }
@@ -162,38 +193,142 @@ export default function Globo({ inicial, aoSair, aoConfigurar }: { inicial: Proj
     setEditando(null);
     setAviso({ texto: `“${l.nome}” foi removido.`, desfazer: () => { mudar({ lugares: atual.current.lugares.toSpliced(i, 0, l) }); setAviso(null); } });
   }
+  const ir = (p: Posicao[]) => globo.current?.voarPara(p);
+  function guardarPasta(p: Pasta) {
+    const l = atual.current.pastas;
+    mudar({ pastas: l.some((x) => x.id === p.id) ? l.map((x) => (x.id === p.id ? p : x)) : [...l, p] });
+    setPasta(null);
+  }
+  const novaPasta = () => setPasta({ id: crypto.randomUUID(), nome: 'Nova pasta', pai: null, visivel: true });
+  function removerPasta(p: Pasta) {
+    const { pastas, lugares } = atual.current;
+    const ids = descendentes(pastas, p.id);
+    const dentro = (l: Lugar) => l.pasta !== null && ids.has(l.pasta);
+    const [saemP, saemL] = [pastas.filter((x) => ids.has(x.id)), lugares.filter(dentro)];
+    mudar({ pastas: pastas.filter((x) => !ids.has(x.id)), lugares: lugares.filter((l) => !dentro(l)) });
+    setPasta(null);
+    setAviso({ texto: `A pasta “${p.nome}” foi removida.`, desfazer: () => {
+      const existe = new Set(atual.current.pastas.map((x) => x.id));
+      mudar({ pastas: [...atual.current.pastas, ...saemP.map((x) => (x.id === p.id && x.pai && !existe.has(x.pai) ? { ...x, pai: null } : x))], lugares: [...atual.current.lugares, ...saemL] });
+      setAviso(null);
+    } });
+  }
+  function moverPara(id: string, destino: string | null) {
+    const { pastas, lugares } = atual.current;
+    if (lugares.some((l) => l.id === id)) mudar({ lugares: lugares.map((l) => (l.id === id ? { ...l, pasta: destino } : l)) });
+    else if (pastas.some((p) => p.id === id) && !(destino && descendentes(pastas, id).has(destino))) mudar({ pastas: pastas.map((p) => (p.id === id ? { ...p, pai: destino } : p)) });
+  }
+  function guardarLigacao(l: Ligacao) {
+    const x = atual.current.ligacoes;
+    mudar({ ligacoes: x.some((y) => y.id === l.id) ? x.map((y) => (y.id === l.id ? l : y)) : [...x, l] });
+    setLigacao(null);
+  }
+  function removerLigacao(l: Ligacao) {
+    mudar({ ligacoes: atual.current.ligacoes.filter((x) => x.id !== l.id) });
+    setLigacao(null);
+    setAviso({ texto: `“${l.nome}” foi removido.`, desfazer: () => { guardarLigacao(l); setAviso(null); } });
+  }
+
+  /** Põe o conteúdo lido em uma pasta nova, com opção de desfazer. */
+  async function importar(ler: (s: AbortSignal) => Promise<Conteudo | null>) {
+    const controle = new AbortController();
+    setLendo(controle);
+    try {
+      const c = await ler(controle.signal);
+      controle.signal.throwIfAborted();
+      if (!c) return;
+      if (!c.lugares.length) throw new Error(['Nenhum lugar foi encontrado nesses dados.', ...c.avisos].join(' '));
+      const raiz: Pasta = { id: crypto.randomUUID(), nome: c.nome.slice(0, 120), pai: null, visivel: true };
+      const novas = [raiz, ...c.pastas.map((p) => ({ ...p, pai: p.pai ?? raiz.id }))];
+      mudar({ pastas: [...atual.current.pastas, ...novas], lugares: [...atual.current.lugares, ...c.lugares.map((l) => ({ ...l, pasta: l.pasta ?? raiz.id }))] });
+      ir(c.lugares.flatMap((l) => l.pontos));
+      setAviso({
+        texto: `${plural(c.lugares.length)} em “${raiz.nome}”.${c.avisos.length ? ` Não mostrado: ${c.avisos.join('; ')}.` : ''}`, fixo: c.avisos.length > 0,
+        desfazer: () => {
+          const ids = new Set(novas.map((p) => p.id));
+          mudar({ pastas: atual.current.pastas.filter((p) => !ids.has(p.id)), lugares: atual.current.lugares.filter((l) => !l.pasta || !ids.has(l.pasta)) });
+          setAviso(null);
+        },
+      });
+    } catch (e) { if (!controle.signal.aborted) setAviso({ texto: mensagem(e), fixo: true }); }
+    finally { setLendo((x) => (x === controle ? null : x)); }
+  }
+  const importarDoComputador = () => importar(async (s) => { const a = await api.escolherDados(); return a && importarArquivo(a, s); });
+  async function exportar(tipo: 'kml' | 'kmz') {
+    try {
+      const kml = escreverKml(atual.current);
+      if (await api.salvarArquivo(tipo === 'kml' ? paraBytes(kml) : paraKmz(kml), projeto.nome, tipo)) setAviso({ texto: `${tipo.toUpperCase()} salvo.` });
+    } catch (e) { setAviso({ texto: mensagem(e), fixo: true }); }
+  }
   const area = ferramenta === 'poligono' || (ferramenta === 'medir' && pontos.length > 2);
+
+  const norte = () => globo.current?.olhar(0, globo.current.camera().inclinacao);
+  const inclinar = () => { const c = globo.current?.camera(); if (c) globo.current!.olhar(c.direcao, c.inclinacao < -80 ? -40 : -89.9); };
+  const site = (caminho: string) => () => { window.open(`https://github.com/Bieelogrom/GloboLivre${caminho}`); };
+  const menus: GrupoMenu[] = [
+    { nome: 'Arquivo', itens: [
+      { nome: 'Salvar agora', atalho: 'Ctrl+S', acao: () => void agora().catch(() => {}) }, { nome: 'Exportar imagem…', acao: () => void foto() }, '-',
+      { nome: 'Abrir KML, KMZ ou GeoJSON…', acao: () => void importarDoComputador() }, { nome: 'Exportar lugares em KML…', acao: () => void exportar('kml') }, { nome: 'Exportar lugares em KMZ…', acao: () => void exportar('kmz') }, '-',
+      { nome: 'Voltar aos projetos', acao: () => void sair() }] },
+    { nome: 'Adicionar', itens: [
+      { nome: 'Novo marcador', acao: () => usar('ponto') }, { nome: 'Novo caminho', acao: () => usar('caminho') }, { nome: 'Novo polígono', acao: () => usar('poligono') }, '-',
+      { nome: 'Dados de arquivo ou endereço…', acao: () => setAdicionando(true) }, { nome: 'Pasta de lugares…', acao: novaPasta },
+      { nome: 'Mapa da web…', acao: () => adicionar.current?.showModal() }] },
+    { nome: 'Ver', itens: [
+      { nome: 'Painel lateral', marcado: painel, acao: () => setPainel(!painel) }, { nome: 'Relevo', marcado: projeto.relevo, acao: () => mudar({ relevo: !projeto.relevo }) }, '-',
+      { nome: 'Norte para cima', acao: norte }, { nome: 'Inclinar ou ver de cima', acao: inclinar },
+      { nome: 'Aproximar', acao: () => globo.current?.zoom(0.5) }, { nome: 'Afastar', acao: () => globo.current?.zoom(2) }] },
+    { nome: 'Ferramentas', itens: [
+      { nome: 'Medir distância e área', acao: () => usar('medir') }, '-',
+      { nome: 'Configurações do projeto…', acao: () => configuracoes.current?.showModal() }, { nome: 'Configurações do programa…', acao: aoConfigurar }] },
+    { nome: 'Ajuda', itens: [
+      { nome: 'Mapas de satélite para importar', acao: site('/blob/main/docs/mapas.md') }, { nome: 'Página do projeto', acao: site('') }, { nome: 'Relatar um problema', acao: site('/issues') }] },
+  ];
 
   return (
     <div className={`globo${painel ? '' : ' sem-painel'}`}>
       <header>
-        <button className="icone" aria-pressed={painel} aria-label="Mostrar painel" title="Mostrar ou ocultar o painel" onClick={() => setPainel(!painel)}><Icone nome="painel" /></button>
-        <button onClick={() => void sair()}>← Projetos</button>
+        <Menu grupos={menus} />
         <h1>{projeto.nome}</h1>
         <span className={`estado ${estado}`} role="status" title={erro}>
           {estado === 'salvo' ? 'Salvo' : estado === 'salvando' ? 'Salvando…' : 'Não foi possível salvar'}
         </span>
         {estado === 'erro' && <button onClick={() => void agora().catch(() => {})}>Tentar de novo</button>}
-        <Busca aoEscolher={(r) => (r.area ? globo.current?.voarParaArea(r.area) : globo.current?.voarPara([[r.lon, r.lat]]))} />
-        <button className="icone" aria-label="Configurações" title="Configurações do projeto" onClick={() => configuracoes.current?.showModal()}><Icone nome="ajustes" /></button>
+        <button className="direita" onClick={() => void sair()}>← Projetos</button>
       </header>
 
       {painel && <section className="lateral">
-        <div className="titulo"><h2>Lugares</h2></div>
-        {projeto.lugares.length === 0 && <p className="vazio">Use Marcador, Caminho ou Polígono para guardar lugares aqui.</p>}
-        <ul className="lugares">
-          {projeto.lugares.map((l) => (
-            <li key={l.id}>
-              <input type="checkbox" checked={l.visivel} aria-label={`Mostrar ${l.nome}`} onChange={(e) => guardar({ ...l, visivel: e.target.checked })} />
-              <button className="ir" title="Ir até o lugar" onClick={() => globo.current?.voarPara(l.pontos)}>
-                <span className="cor" style={{ color: l.cor }}><Icone nome={l.tipo} /></span>{l.nome}
-              </button>
-              <button className="icone" aria-label={`Editar ${l.nome}`} title="Editar" onClick={() => setEditando(l)}><Icone nome="editar" /></button>
-            </li>
-          ))}
-        </ul>
-
-        <div className="titulo"><h2>Mapas</h2><button onClick={() => adicionar.current?.showModal()}>Adicionar mapa</button></div>
+        <details open>
+          <summary>Buscar</summary>
+          <Busca aoEscolher={(r) => (r.area ? globo.current?.voarParaArea(r.area) : globo.current?.voarPara([[r.lon, r.lat]]))} />
+        </details>
+        <details open className="cresce">
+        <summary>Lugares</summary>
+        {!projeto.lugares.length && !projeto.pastas.length && !projeto.ligacoes.length && <p className="vazio">Desenhe com Marcador, Caminho ou Polígono, ou adicione dados KML, KMZ e GeoJSON.</p>}
+        <Arvore pastas={projeto.pastas} lugares={projeto.lugares} acoes={{
+          ir, abrirLugar: setEditando, editarPasta: setPasta, mover: moverPara,
+          mostrarLugar: (l, visivel) => guardar({ ...l, visivel }), mostrarPasta: (p, visivel) => guardarPasta({ ...p, visivel }),
+        }} />
+        {projeto.ligacoes.map((l) => {
+          const e = estados[l.id];
+          return (
+            <div className="ligacao" key={l.id}>
+              <div className="linha">
+                <input type="checkbox" checked={l.visivel} aria-label={`Mostrar ${l.nome}`} onChange={(ev) => guardarLigacao({ ...l, visivel: ev.target.checked })} />
+                <button className="ir" title={l.url} onClick={() => ir(e?.conteudo?.lugares.flatMap((x) => x.pontos) ?? [])}><Icone nome="dados" /><span>{l.nome}</span></button>
+                <button className="icone" disabled={e?.carregando} aria-label={`Atualizar ${l.nome}`} title="Atualizar" onClick={() => void atualizar(l)}><Icone nome="atualizar" /></button>
+                <button className="icone" aria-label={`Editar ${l.nome}`} title="Editar" onClick={() => setLigacao(l)}><Icone nome="editar" /></button>
+              </div>
+              <p className={e?.erro ? 'erro' : 'nota'} role="status">{e?.carregando ? 'Baixando…' : e?.erro || (e?.conteudo ? `${plural(e.conteudo.lugares.length)}, às ${new Date(e.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : '')}</p>
+              {!!e?.conteudo?.avisos.length && <p className="nota">Não mostrado: {e.conteudo.avisos.join('; ')}.</p>}
+              {l.visivel && e?.conteudo && <Arvore pastas={e.conteudo.pastas} lugares={e.conteudo.lugares} acoes={{ ir, abrirLugar: setVendo }} />}
+            </div>
+          );
+        })}
+        <div className="botoes"><button className="contorno" onClick={() => setAdicionando(true)}>Adicionar dados</button><button className="contorno" onClick={novaPasta}>Nova pasta</button></div>
+        </details>
+        <details open>
+        <summary>Mapas</summary>
         {projeto.mapas.length === 0 && <p className="vazio">Nenhum mapa. Adicione um para cobrir o globo.</p>}
         <ul className="mapas">
           {projeto.mapas.map((m, i) => (
@@ -214,18 +349,24 @@ export default function Globo({ inicial, aoSair, aoConfigurar }: { inicial: Proj
           ))}
         </ul>
         <label className="marcar relevo"><input type="checkbox" checked={projeto.relevo} onChange={(e) => mudar({ relevo: e.target.checked })} />Relevo 3D</label>
+        <button className="contorno" onClick={() => adicionar.current?.showModal()}>Adicionar mapa</button>
+        </details>
       </section>}
 
       <div className="palco">
-        <div className="cena" ref={alvo} />
         <div className="ferramentas" role="toolbar" aria-label="Ferramentas">
+          <button aria-pressed={painel} aria-label="Painel lateral" title="Mostrar ou ocultar o painel lateral" onClick={() => setPainel(!painel)}><Icone nome="painel" /></button>
+          <hr />
           {FERRAMENTAS.map((f) => (
             <button key={f.tipo} aria-pressed={ferramenta === f.tipo} onClick={() => usar(ferramenta === f.tipo ? null : f.tipo)}>
               <Icone nome={f.tipo} />{f.nome}
             </button>
           ))}
           <button onClick={() => void foto()}><Icone nome="imagem" />Salvar imagem</button>
+          <button className="direita" aria-label="Configurações" title="Configurações do projeto" onClick={() => configuracoes.current?.showModal()}><Icone nome="ajustes" /></button>
         </div>
+        <div className="vista">
+        <div className="cena" ref={alvo} />
 
         {ferramenta && (
           <div className="desenho" role="status">
@@ -243,19 +384,18 @@ export default function Globo({ inicial, aoSair, aoConfigurar }: { inicial: Proj
             </div>
           </div>
         )}
-        {aviso && <div className="aviso" role="status">{aviso.texto}{aviso.desfazer && <button onClick={aviso.desfazer}>Desfazer</button>}</div>}
+        {aviso && <div className="aviso" role="status">{aviso.texto}{aviso.desfazer && <button onClick={aviso.desfazer}>Desfazer</button>}{aviso.fixo && <button onClick={() => setAviso(null)}>Fechar</button>}</div>}
+        {lendo && <div className="aviso" role="status">Lendo os dados…<button onClick={() => { lendo.abort(); setLendo(null); }}>Cancelar</button></div>}
 
         <nav className="controles" aria-label="Navegação">
-          <button aria-label="Apontar para o norte" title="Apontar para o norte" onClick={() => globo.current?.olhar(0, globo.current.camera().inclinacao)}>
+          <button aria-label="Apontar para o norte" title="Apontar para o norte" onClick={norte}>
             <span className="agulha" style={{ transform: `rotate(${-vista.direcao}deg)` }}>▲<small>N</small></span>
           </button>
-          <button aria-label="Inclinar" title="Ver inclinado ou de cima" onClick={() => {
-            const c = globo.current!.camera();
-            globo.current!.olhar(c.direcao, c.inclinacao < -80 ? -40 : -89.9);
-          }}>3D</button>
+          <button aria-label="Inclinar" title="Ver inclinado ou de cima" onClick={inclinar}>3D</button>
           <button aria-label="Aproximar" title="Aproximar" onClick={() => globo.current?.zoom(0.5)}>+</button>
           <button aria-label="Afastar" title="Afastar" onClick={() => globo.current?.zoom(2)}>−</button>
         </nav>
+        </div>
       </div>
 
       <footer>
@@ -278,6 +418,10 @@ export default function Globo({ inicial, aoSair, aoConfigurar }: { inicial: Proj
       <AdicionarMapa ref={adicionar} aoAdicionar={(m) => mudar({ mapas: [m, ...projeto.mapas] })} />
       {editando && <EditarLugar key={editando.id} lugar={editando} projeto={projeto} novo={!projeto.lugares.some((l) => l.id === editando.id)}
         aoGuardar={guardar} aoRemover={remover} aoCancelar={() => setEditando(null)} />}
+      {vendo && <EditarLugar key={vendo.id} lugar={vendo} projeto={projeto} leitura novo={false} aoGuardar={() => {}} aoRemover={() => {}} aoCancelar={() => setVendo(null)} />}
+      {pasta && <EditarPasta key={pasta.id} pasta={pasta} nova={!projeto.pastas.some((p) => p.id === pasta.id)} aoGuardar={guardarPasta} aoRemover={() => removerPasta(pasta)} aoFechar={() => setPasta(null)} />}
+      {ligacao && <EditarLigacao key={ligacao.id} ligacao={ligacao} aoGuardar={guardarLigacao} aoRemover={() => removerLigacao(ligacao)} aoFechar={() => setLigacao(null)} />}
+      {adicionando && <AdicionarDados aoArquivo={() => void importarDoComputador()} aoCopiar={(url) => void importar((s) => importarUrl(url, s))} aoLigar={guardarLigacao} aoFechar={() => setAdicionando(false)} />}
     </div>
   );
 }
@@ -303,8 +447,8 @@ function Busca({ aoEscolher }: { aoEscolher(r: Resultado): void }) {
   }
   return (
     <form className="busca" role="search" onSubmit={(e) => void enviar(e)} onKeyDown={(e) => { if (e.key === 'Escape') fechar(); }}>
-      <Icone nome="busca" />
-      <input name="busca" aria-label="Buscar lugar ou coordenadas" placeholder="Buscar lugar ou coordenadas" value={texto} onChange={(e) => { setTexto(e.target.value); fechar(); }} />
+      <div className="campo"><Icone nome="busca" /><input name="busca" aria-label="Buscar lugar ou coordenadas" placeholder="Lugar ou coordenadas" value={texto} onChange={(e) => { setTexto(e.target.value); fechar(); }} />
+        <button className="principal">Ir</button></div>
       {(recado || resultados?.length) && (
         <div className="resultados">
           {recado && <p role="status">{recado}</p>}
@@ -317,8 +461,8 @@ function Busca({ aoEscolher }: { aoEscolher(r: Resultado): void }) {
 }
 
 const CORES = ['#FF5230', '#FFB915', '#2F9E6E', '#2F7FD1', '#8B4FC2', '#FFF3DC'];
-function EditarLugar({ lugar, projeto, novo, aoGuardar, aoRemover, aoCancelar }: {
-  lugar: Lugar; projeto: Projeto; novo: boolean; aoGuardar(l: Lugar): void; aoRemover(l: Lugar): void; aoCancelar(): void;
+function EditarLugar({ lugar, projeto, novo, leitura = false, aoGuardar, aoRemover, aoCancelar }: {
+  lugar: Lugar; projeto: Projeto; novo: boolean; leitura?: boolean; aoGuardar(l: Lugar): void; aoRemover(l: Lugar): void; aoCancelar(): void;
 }) {
   const [l, setL] = useState(lugar);
   const ref = useRef<HTMLDialogElement>(null);
@@ -327,21 +471,29 @@ function EditarLugar({ lugar, projeto, novo, aoGuardar, aoRemover, aoCancelar }:
   return (
     <dialog ref={ref} aria-label="Lugar" onCancel={(e) => { e.preventDefault(); aoCancelar(); }}>
       <form onSubmit={(e) => { e.preventDefault(); aoGuardar({ ...l, nome: l.nome.trim() || lugar.nome }); }}>
-        <h2>{novo ? 'Novo lugar' : 'Editar lugar'}</h2>
+        <h2>{leitura ? l.nome : novo ? 'Novo lugar' : 'Editar lugar'}</h2>
+        {leitura ? l.descricao && <p className="descricao">{l.descricao}</p> : <>
         <label>Nome<input name="nome" value={l.nome} maxLength={120} onChange={(e) => setL({ ...l, nome: e.target.value })} /></label>
         <label>Descrição<textarea name="descricao" rows={3} value={l.descricao} maxLength={5000} onChange={(e) => setL({ ...l, descricao: e.target.value })} /></label>
         <fieldset className="cores"><legend>Cor</legend>
-          {CORES.map((c) => <input key={c} type="radio" name="cor" aria-label={c} value={c} checked={l.cor === c} style={{ background: c }} onChange={() => setL({ ...l, cor: c })} />)}
+          {[...new Set([...CORES, lugar.cor])].map((c) => <input key={c} type="radio" name="cor" aria-label={c} value={c} checked={l.cor === c} style={{ background: c }} onChange={() => setL({ ...l, cor: c })} />)}
         </fieldset>
+        {projeto.pastas.length > 0 && <label>Pasta
+          <select name="pasta" value={l.pasta ?? ''} onChange={(e) => setL({ ...l, pasta: e.target.value || null })}>
+            <option value="">Nenhuma</option>{projeto.pastas.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+          </select></label>}
+        </>}
         <p className="medidas">
           {l.tipo === 'ponto' ? formatarCoordenadas(l.pontos[0][1], l.pontos[0][0], projeto.coordenadas)
             : `${l.tipo === 'poligono' ? 'Perímetro' : 'Distância'}: ${formatarDistancia(m.comprimento, projeto.unidades)}`}
-          {l.tipo === 'poligono' && ` | Área: ${formatarArea(m.area, projeto.unidades)}`}
+          {l.tipo === 'poligono' && ` | Área: ${formatarArea(m.area - (l.furos ?? []).reduce((t, f) => t + medir(f, true).area, 0), projeto.unidades)}`}
         </p>
+        {l.atributos && <div className="atributos"><table><tbody>{Object.entries(l.atributos).map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}</tbody></table></div>}
         <div className="acoes">
-          {!novo && <button type="button" className="esquerda" onClick={() => aoRemover(lugar)}>Remover</button>}
-          <button type="button" onClick={aoCancelar}>{novo ? 'Descartar' : 'Cancelar'}</button>
-          <button className="principal">Guardar</button>
+          {!novo && !leitura && <button type="button" className="esquerda" onClick={() => aoRemover(lugar)}>Remover</button>}
+          {leitura ? <button type="button" className="principal" onClick={aoCancelar}>Fechar</button> : <>
+            <button type="button" onClick={aoCancelar}>{novo ? 'Descartar' : 'Cancelar'}</button>
+            <button className="principal">Guardar</button></>}
         </div>
       </form>
     </dialog>

@@ -1,13 +1,14 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, session, shell, type IpcMainInvokeEvent } from 'electron';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
+import { readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { EXTENSAO, lerProjeto, type Aberto } from '../src/comum/projeto';
 import type { Tema } from '../src/comum/config';
 import { carregarProjeto, Configuracao, gravarProjeto, Recentes } from './arquivos';
 import { aplicar, verificar } from './atualizacao';
+import { baixar, MAX_DADOS } from './rede';
 
 const raiz = app.getAppPath();
 const ORIGEM = 'app://local';
@@ -96,16 +97,26 @@ function registrarCanais() {
       janela?.setTitle(`${p.nome} - GloboLivre`);
     }
   });
-  atender('salvarImagem', async (png: ArrayBuffer, nome: string) => {
-    if (!(png instanceof ArrayBuffer)) throw new Error('Imagem inválida.');
+  atender('salvarArquivo', async (bytes: ArrayBuffer | Uint8Array, nome: string, tipo: string) => {
+    const descricao = { png: 'Imagem PNG', kml: 'KML', kmz: 'KMZ' }[tipo];
+    if (!descricao || !(bytes instanceof ArrayBuffer || ArrayBuffer.isView(bytes))) throw new Error('Arquivo inválido.');
     const r = await dialog.showSaveDialog(janela!, {
-      title: 'Salvar imagem', filters: [{ name: 'Imagem PNG', extensions: ['png'] }],
-      defaultPath: path.join(app.getPath('pictures'), `${nomeDeArquivo(String(nome))}.png`),
+      title: tipo === 'png' ? 'Salvar imagem' : 'Exportar lugares', filters: [{ name: descricao, extensions: [tipo] }],
+      defaultPath: path.join(app.getPath(tipo === 'png' ? 'pictures' : 'documents'), `${nomeDeArquivo(String(nome))}.${tipo}`),
     });
     if (r.canceled || !r.filePath) return null;
-    await writeFile(r.filePath, Buffer.from(png));
+    await writeFile(r.filePath, bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : bytes);
     return r.filePath;
   });
+  atender('escolherDados', async () => {
+    const r = await dialog.showOpenDialog(janela!, {
+      title: 'Abrir dados', properties: ['openFile'], filters: [{ name: 'KML, KMZ e GeoJSON', extensions: ['kml', 'kmz', 'geojson', 'json'] }],
+    });
+    if (r.canceled || !r.filePaths[0]) return null;
+    if ((await stat(r.filePaths[0])).size > MAX_DADOS) throw new Error('O arquivo passa de 100 MB.');
+    return { nome: path.basename(r.filePaths[0]), bytes: new Uint8Array(await readFile(r.filePaths[0])).buffer };
+  });
+  atender('baixar', (url: string, origem: string | null) => baixar(url, origem));
   atender('config', () => config.atual);
   atender('mudarConfig', async (p: unknown) => { const t = config.mudar(p); aplicarTema(); await t; });
   atender('procurarAtualizacao', () => verificar(raiz));
