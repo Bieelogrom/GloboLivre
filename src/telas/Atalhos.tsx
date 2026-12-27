@@ -29,7 +29,7 @@ export function Atalhos({ atalhos, mudar }: { atalhos: Personalizados; mudar(p: 
       <summary>Ver e trocar atalhos</summary>
       <p className="nota">Clique no atalho e aperte a nova combinação. Esc cancela.</p>
       <ul className="atalhos">
-        {ATALHOS.filter((a) => !('reservado' in a)).map(({ id, nome }) => (
+        {ATALHOS.map(({ id, nome }) => (
           <li key={id} data-id={id}>
             <span>{nome}</span>
             <button type="button" className="contorno tecla" aria-label={`Trocar atalho: ${nome} (${esperando === id ? 'aguardando a tecla' : atalhoDe(atalhos, id)})`}

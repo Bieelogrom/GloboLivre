@@ -12,8 +12,9 @@ await new Promise((ok) => servidor.listen(0, '127.0.0.1', ok));
 let a;
 try {
   a = await abrirPrograma();
-  await a.main.js(`(async()=>{const c=${el}.clipboard;globalThis.antes={text:await c.readText(),itens:await c.read().catch(()=>[])}})()`);
-  const clip = () => a.main.js(`${el}.clipboard.readText()`);
+  // Área de transferência simulada: a do sistema é da pessoa, e outros testes rodam ao mesmo tempo. Como no navegador, só copia logo depois de um clique ou tecla.
+  await a.tela.js(`window.copiado='';document.execCommand=(c)=>{if(c!=='copy'||!navigator.userActivation.isActive)return false;window.copiado=document.activeElement.value;return true};0`);
+  const clip = () => a.tela.js('window.copiado');
   const m = (type, x, y, o = {}) => a.tela.c('Input.dispatchMouseEvent', { type, x, y, ...o });
   const direito = async (x, y) => { await m('mouseMoved', x, y); await m('mousePressed', x, y, { button: 'right', buttons: 2, clickCount: 1 }); await m('mouseReleased', x, y, { button: 'right', clickCount: 1 }); await espera(250); };
   const menu = () => a.tela.js(`(()=>{const e=document.querySelector('.menu-globo');if(!e)return null;const r=e.getBoundingClientRect();return {itens:[...e.querySelectorAll('button')].map(b=>b.dataset.nome),foco:document.activeElement.dataset.nome,dentro:r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight,titulo:e.querySelector('p')?.textContent}})()`);
@@ -39,7 +40,7 @@ try {
   await direito(700, 400); await item('Copiar coordenadas'); await a.contem('Coordenadas copiadas'); const ponto = await clip(); assert.match(ponto, /^-?\d+\.\d{6}, -?\d+\.\d{6}$/);
   await direito(700, 400); await item('Copiar em outro formato…'); await espera(150); await a.foto('21-formatos');
   await a.tela.js(`document.querySelector('[data-formato=virgula]').click()`, { userGesture: true }); await espera(300); assert.match(await clip(), /^-?\d+,\d{6} -?\d+,\d{6}$/);
-  const copiado = await clip(); await a.digitar('.busca input', '10 10'); await a.clicar('Ir'); await ate('longe', () => Math.abs(ler().camera.lat - 10) < 1);
+  const copiado = await clip(); await a.digitar('.busca input', '10 10'); await a.clicar('Ir'); await ate('longe', () => Math.abs(ler().camera.lat - 10) < 1).catch(async (e) => { console.log('camera', ler().camera, 'campo', await a.tela.js(`document.querySelector('.busca input').value`), (await a.texto()).slice(-600)); await a.foto('longe'); throw e; });
   await a.digitar('.busca input', copiado); await a.clicar('Ir'); await espera(2500);
   const [lat, lon] = ponto.split(', ').map(Number); await ate('busca entende o copiado', () => Math.abs(ler().camera.lat - lat) < 0.2 && Math.abs(ler().camera.lon - lon) < 0.2);
   console.log(`ok  copiar coordenadas: ${ponto}`);
@@ -50,7 +51,7 @@ try {
   await a.tela.js(`window.f0=fetch;window.demora=200;window.fetch=(u,o)=>String(u).includes('nominatim')?new Promise(r=>setTimeout(()=>r(new Response(JSON.stringify({display_name:'Texto completo do lugar',address:{road:'Rua A',house_number:'1',city:'Recife','ISO3166-2-lvl4':'BR-PE',country_code:'br'}}))),window.demora)):f0(u,o);0`);
   await direito(700, 400); await item('Copiar endereço'); await a.contem('aproximado'); assert.match(await aviso(), /Rua A, 1, Recife - PE.*OpenStreetMap/); assert.equal(await clip(), 'Rua A, 1, Recife - PE');
   await a.tela.js('window.demora=6500;0'); await direito(720, 380); await item('Copiar endereço'); await ate('endereço lento', async () => (await aviso()).includes('Rua A'), 12_000);
-  await a.main.js(`${el}.clipboard.writeText('x');0`); await a.tela.js(`[...document.querySelectorAll('button')].find(b=>b.textContent==='Copiar')?.click()`, { userGesture: true }); await espera(300);
+  await a.tela.js(`window.copiado='x';0`); await a.tela.js(`[...document.querySelectorAll('button')].find(b=>b.textContent==='Copiar')?.click()`, { userGesture: true }); await espera(300);
   if (await clip() === 'x') assert.fail('o botão Copiar não apareceu ou não copiou');
   console.log('ok  copiar endereço, rápido e lento');
 
@@ -104,6 +105,5 @@ try {
   console.error('FALHOU:', e.stack, '\nerros da tela:', a?.tela.erros); await a?.foto('falha-menus').catch(() => {}); process.exitCode = 1;
 } finally {
   servidor.closeAllConnections(); servidor.close();
-  await a?.main.js(`(async()=>{const c=${el}.clipboard,s=globalThis.antes;if(!s)return;c.clear();try{if(s.itens.length)await c.write(s.itens);else if(s.text)await c.writeText(s.text)}catch{await c.writeText(s.text)}})()`).catch(() => {});
   await a?.encerrar().catch(() => a.p.kill()); await limpar();
 }

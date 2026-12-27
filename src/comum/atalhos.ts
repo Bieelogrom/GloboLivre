@@ -18,8 +18,7 @@ export const ATALHOS = [
   { id: 'desmarcarTodos', nome: 'Desmarcar todos os lugares', padrao: 'Ctrl+Shift+D' },
   { id: 'abrirPastas', nome: 'Abrir todas as pastas', padrao: 'Ctrl+Shift+E' },
   { id: 'fecharPastas', nome: 'Fechar todas as pastas', padrao: 'Ctrl+Shift+R' },
-  // Reservado: a documentação dentro do programa ainda não existe, por isso não aparece nas configurações.
-  { id: 'documentacao', nome: 'Documentação', padrao: 'F1', reservado: true },
+  { id: 'documentacao', nome: 'Documentação', padrao: 'F1' },
 ] as const;
 
 export type IdAtalho = (typeof ATALHOS)[number]['id'];
@@ -34,6 +33,9 @@ export const acaoDe = (p: Personalizados, combinacao: string) => ATALHOS.find((a
 
 /** Salvar vale até com o cursor em um campo ou com um diálogo aberto, desde que o atalho não seja algo que se digita. */
 export const valeSempre = (id: IdAtalho, combinacao: string) => id === 'salvar' && /(Ctrl|Alt)\+/.test(combinacao);
+
+/** A Documentação abre com o cursor em um campo, se o atalho não for algo que se digita; com diálogo aberto, não. */
+export const valeNoCampo = (id: IdAtalho, combinacao: string) => valeSempre(id, combinacao) || (id === 'documentacao' && /(Ctrl|Alt)\+|(^|\+)F\d+$/.test(combinacao));
 
 export interface Tecla { key: string; code: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }
 const NOMES: Record<string, string> = {

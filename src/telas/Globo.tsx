@@ -18,6 +18,7 @@ import { useLigacoes } from '../ligacoes';
 import { AdicionarMapa } from './AdicionarMapa';
 import { Arvore, type ComandoPastas } from './Arvore';
 import { ExportarComSegredo } from './Avisos';
+import { Documentacao } from './Documentacao';
 import { AdicionarDados, EditarLigacao, EditarPasta, EscolherSistema } from './Dados';
 import { Icone } from './Icone';
 import { Menu, type GrupoMenu } from './Menu';
@@ -106,6 +107,7 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
   const [pasta, setPasta] = useState<Pasta | null>(null);
   const [ligacao, setLigacao] = useState<Ligacao | null>(null);
   const [adicionando, setAdicionando] = useState(false);
+  const [documentacao, setDocumentacao] = useState(false);
   const [lendo, setLendo] = useState<AbortController | null>(null);
   // Importação parada à espera do sistema de coordenadas; `repetir` lê os mesmos dados de novo.
   const [semSistema, setSemSistema] = useState<{ repetir(epsg: number): void } | null>(null);
@@ -438,7 +440,7 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
   const alternar = (f: Ferramenta) => usar(ferramenta === f ? null : f);
   useAtalhos(config.atalhos, {
     salvar: salvarAgora, marcador: () => alternar('ponto'), caminho: () => alternar('caminho'), poligono: () => alternar('poligono'), medir: () => alternar('medir'),
-    buscar: buscarLugar, adicionarDados: () => setAdicionando(true), painel: () => setPainel((p) => !p), norte, inclinar,
+    documentacao: () => setDocumentacao(true), buscar: buscarLugar, adicionarDados: () => setAdicionando(true), painel: () => setPainel((p) => !p), norte, inclinar,
     aproximar: () => globo.current?.zoom(0.5), afastar: () => globo.current?.zoom(2), configuracoes: aoConfigurar,
     marcarTodos: () => marcarTodos(true), desmarcarTodos: () => marcarTodos(false), abrirPastas: () => abrirPastas(true), fecharPastas: () => abrirPastas(false),
   });
@@ -463,6 +465,7 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
       { nome: 'Medir distância e área', atalho: tecla('medir'), acao: () => usar('medir') }, { nome: 'Buscar lugar', atalho: tecla('buscar'), acao: buscarLugar }, '-',
       { nome: 'Configurações do projeto…', acao: () => configuracoes.current?.showModal() }, { nome: 'Configurações do programa…', atalho: tecla('configuracoes'), acao: aoConfigurar }] },
     { nome: 'Ajuda', itens: [
+      { nome: 'Documentação', atalho: tecla('documentacao'), devolveFoco: true, acao: () => setDocumentacao(true) }, '-',
       { nome: 'Mapas de satélite para importar', acao: site('/blob/main/docs/mapas.md') }, { nome: 'Página do projeto', acao: site('') }, { nome: 'Relatar um problema', acao: site('/issues') }] },
   ];
 
@@ -625,6 +628,7 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
       {segredo && <ExportarComSegredo ligacoes={segredo.ligacoes} aoFechar={() => setSegredo(null)}
         aoExportar={(comSegredo) => { setSegredo(null); void exportar(segredo.tipo, comSegredo); }} />}
       {semSistema && <EscolherSistema aoConfirmar={(epsg) => { setSemSistema(null); semSistema.repetir(epsg); }} aoFechar={() => setSemSistema(null)} />}
+      {documentacao && <Documentacao aoFechar={() => setDocumentacao(false)} />}
       {adicionando && <AdicionarDados aoArquivo={() => void importarDoComputador()} aoCopiar={(url) => void importar((s, epsg) => importarUrl(url, s, epsg))} aoLigar={guardarLigacao} aoFechar={() => setAdicionando(false)} />}
     </div>
   );

@@ -7,6 +7,10 @@ import type { Config } from '../comum/config';
 import { pareceWms } from '../comum/wms';
 import { fraseAleatoria, type Frase } from '../frases';
 import { NotaSegredo } from './Avisos';
+import { Documentacao } from './Documentacao';
+import { Novidades } from './Novidades';
+import { useAtalhos } from './useAtalhos';
+import { atalhoDe } from '../comum/atalhos';
 import { Icone } from './Icone';
 import { Opcoes } from './Opcoes';
 
@@ -23,6 +27,8 @@ export function Inicio({ config, aoAbrir, aoConfigurar }: { config: Config; aoAb
   const [novaVersao, setNovaVersao] = useState(false);
   const [recentes, setRecentes] = useState<Recente[]>([]);
   const [erro, setErro] = useState('');
+  const [documentacao, setDocumentacao] = useState(false);
+  useAtalhos(config.atalhos, { documentacao: () => setDocumentacao(true) });
   const [ocupado, setOcupado] = useState(false);
   const [nome, setNome] = useState('Meu projeto');
   const [base, setBase] = useState('nasa');
@@ -99,6 +105,9 @@ export function Inicio({ config, aoAbrir, aoConfigurar }: { config: Config; aoAb
             </li>
           ))}
         </ul>
+        <button className="configurar documentar" aria-keyshortcuts={atalhoDe(config.atalhos, 'documentacao')} onClick={() => setDocumentacao(true)}>
+          <Icone nome="info" />Documentação<kbd>{atalhoDe(config.atalhos, 'documentacao')}</kbd>
+        </button>
         <button className="configurar" onClick={aoConfigurar}><Icone nome="ajustes" />Configurações{novaVersao && <em>Atualização</em>}</button>
       </aside>
 
@@ -111,6 +120,7 @@ export function Inicio({ config, aoAbrir, aoConfigurar }: { config: Config; aoAb
             </>}
           </figure>
         )}
+        <Novidades />
         <form onSubmit={criar} noValidate>
           <h1>Novo projeto</h1>
           <label>Nome
@@ -169,6 +179,7 @@ export function Inicio({ config, aoAbrir, aoConfigurar }: { config: Config; aoAb
           </footer>
         </form>
       </main>
+      {documentacao && <Documentacao aoFechar={() => setDocumentacao(false)} />}
     </div>
   );
 }

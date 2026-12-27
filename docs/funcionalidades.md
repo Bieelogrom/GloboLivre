@@ -140,7 +140,9 @@ aviso do que não foi lido (5.29).
 
 Um formato só conta como pronto depois de testado com um arquivo real, conferindo posição, atributos e cores.
 
-**Em andamento nesta etapa, ainda não prontos:** Shapefile, GeoPackage, MapInfo, conversão de coordenadas e prédios pela altura (testes com arquivo real pendentes); menu do botão direito no globo, tamanho da fonte, atalhos configuráveis, marcar e desmarcar lugares, abrir e fechar pastas, documentação no menu Ajuda, bloco Novidades na tela inicial, e formatos de coordenadas e endereços.
+**Em andamento nesta etapa, ainda não prontos:** Shapefile, GeoPackage, MapInfo, conversão de coordenadas e prédios pela altura (testes com arquivo real pendentes).
+
+**Prontos nesta etapa:** menu do botão direito no globo, tamanho da fonte, atalhos configuráveis, marcar e desmarcar lugares, abrir e fechar pastas, documentação no menu Ajuda e pela tecla F1, bloco Novidades na tela inicial, e formatos de coordenadas e endereços configuráveis.
 
 ## 6. Medição e análise
 

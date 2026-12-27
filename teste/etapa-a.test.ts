@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { acaoDe, ATALHOS, atalhoDe, combinacaoDe, lerAtalhos, motivoRecusa, trocarAtalho, valeSempre, type Tecla } from '../src/comum/atalhos.ts';
+import { acaoDe, ATALHOS, atalhoDe, combinacaoDe, lerAtalhos, motivoRecusa, trocarAtalho, valeNoCampo, valeSempre, type Tecla } from '../src/comum/atalhos.ts';
 import { CONFIG_PADRAO, ESCALAS, lerConfig } from '../src/comum/config.ts';
 import { coordenadasParaCopiar, definirSeparador, formatarCoordenadas, formatarDistancia, lerCoordenadas, type CopiaCoordenadas } from '../src/comum/projeto.ts';
 
@@ -102,4 +102,11 @@ test('só salvar, com Ctrl ou Alt, vale em campo e com diálogo', () => {
   assert.equal(valeSempre('salvar', 'S'), false);
   assert.equal(valeSempre('salvar', 'Shift+S'), false);
   assert.equal(valeSempre('medir', 'Ctrl+D'), false);
+});
+
+test('a Documentação abre com o cursor em um campo, menos se o atalho for algo que se digita', () => {
+  for (const c of ['F1', 'F12', 'Shift+F2', 'Ctrl+H', 'Alt+H']) assert.ok(valeNoCampo('documentacao', c), c);
+  for (const c of ['H', 'Shift+H', 'Vírgula']) assert.ok(!valeNoCampo('documentacao', c), c);
+  assert.ok(!valeNoCampo('medir', 'F1'));
+  assert.ok(!valeSempre('documentacao', 'F1'), 'com diálogo aberto continua bloqueada');
 });

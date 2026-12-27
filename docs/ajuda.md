@@ -6,7 +6,7 @@ O GloboLivre é um globo 3D para o computador. Você escolhe os mapas que cobrem
 
 O GloboLivre roda a partir do código do projeto. Ainda não há instalador. Para abrir, você precisa do Node.js, na versão 22.18 ou mais nova. No Windows, dê dois cliques em `GloboLivre.cmd`, dentro da pasta do programa. Ele instala o que faltar e abre o programa.
 
-Ao abrir o programa, aparece a **tela inicial**. Ela tem a lista de **Recentes**, o botão **Abrir projeto…** para escolher um arquivo, o formulário **Novo projeto** e o botão **Configurações**, na lateral.
+Ao abrir o programa, aparece a **tela inicial**. Ela tem a lista de **Recentes**, o botão **Abrir projeto…** para escolher um arquivo, o formulário **Novo projeto** e, na lateral, os botões **Documentação** e **Configurações**. Acima do formulário aparece o bloco **Novidades**, com as mudanças da versão mais recente.
 
 Um projeto aberto mostra estas partes:
 
@@ -52,7 +52,7 @@ Um projeto pode ter até 200 MB. Acima disso, o programa não grava e avisa. O a
 
 ### Configurações do projeto
 
-Clique no ícone de engrenagem da barra de ferramentas, ou vá em **Ferramentas > Configurações do projeto…**. Ali você muda o **Nome**, as **Unidades**, o formato das **Coordenadas** e se o **Relevo 3D** fica ligado. A mudança fica salva no projeto.
+Clique no ícone de engrenagem da barra de ferramentas, ou vá em **Ferramentas > Configurações do projeto…**. Ali você muda o **Nome**, as **Unidades**, o formato das **Coordenadas** e se o **Mostrar relevo 3D** fica ligado. A mudança fica salva no projeto.
 
 ## Navegar no globo
 
@@ -67,7 +67,7 @@ O globo gira, aproxima e inclina com o mouse. A barra de baixo mostra as coorden
 
 Um clique com o botão direito, sem arrastar, abre o menu descrito em **Menu do botão direito**.
 
-Por enquanto, o globo só se move com o mouse.
+Girar e arrastar o globo ainda só funcionam com o mouse. Para apontar para o norte, inclinar e aproximar ou afastar, há botões e atalhos.
 
 ### Botões do canto
 
@@ -121,7 +121,7 @@ A seção **Lugares**, no painel lateral, mostra tudo o que está no projeto em 
 ### Criar e organizar
 
 - **Nova pasta**, no painel ou em **Adicionar > Pasta de lugares…**, cria uma pasta. Dentro de uma pasta podem existir outras pastas.
-- Arraste um lugar ou uma pasta sobre outra pasta para colocá-lo dentro dela. Arraste para o alto da lista para tirá-lo de dentro de uma pasta.
+- Arraste um lugar ou uma pasta sobre outra pasta para colocá-lo dentro dela. Para tirar um lugar ou uma pasta de dentro de outra, arraste-o e solte-o sobre um lugar que esteja fora das pastas.
 - Clique no nome de uma pasta para ir até tudo o que há dentro dela.
 - Clique no lápis da pasta para mudar o nome ou removê-la.
 
@@ -150,7 +150,7 @@ Depois de concluir, abre-se a ficha do lugar:
 
 - **Nome**, e **Descrição**, um texto livre de até 5000 caracteres.
 - **Cor**, escolhida entre seis cores da paleta do programa.
-- **Altura em metros**, só no polígono e opcional. Com altura, o polígono vira um prédio que sai do chão. Veja **Abrir arquivos de dados**.
+- **Altura em metros** (ou em pés, se o projeto usa pés e milhas), só no polígono e opcional. Com altura, o polígono vira um prédio que sai do chão. Veja **Abrir arquivos de dados**.
 - **Pasta**, se você tiver criado pastas.
 
 **Guardar** grava o lugar. **Cancelar**, ou **Descartar** no caso de lugar novo, fecha sem gravar.
@@ -207,7 +207,7 @@ WMS é um padrão para serviços de mapas: o servidor de um órgão ou de uma em
 
 Para adicionar um serviço WMS:
 
-1. Em **Adicionar mapa**, cole o endereço do serviço.
+1. Em **Adicionar mapa**, cole o endereço do serviço. Se o botão **Ver mapas do serviço** não aparecer, o programa não reconheceu o endereço como WMS: tente acrescentar `?service=WMS` ao final dele, ou `&service=WMS` se ele já tiver outros parâmetros.
 2. Clique em **Ver mapas do serviço**. O programa lê a lista de mapas que o serviço oferece. Se houver só um, ele já vem escolhido.
 3. Se houver mais de 8 mapas, use o campo **Filtrar mapas** para achar o que procura. A lista mostra até 200 de uma vez.
 4. Escolha um mapa da lista.
@@ -273,11 +273,11 @@ Sem o sistema certo, os lugares caem em outro ponto do mundo. O sistema SAD69 e 
 
 ### Prédios pela altura
 
-Um polígono com altura vira um prédio: ele sai do chão e sobe até a altura informada. A altura pode vir do arquivo, em campos com nomes como `height`, `altura` ou `building:height`. Você também pode digitar a altura na ficha do lugar. Valores acima de 1000 metros são ignorados.
+Um polígono com altura vira um prédio: ele sai do chão e sobe até a altura informada. A altura pode vir do arquivo, em campos com nomes como `height`, `altura` ou `building:height`. Você também pode digitar a altura na ficha do lugar. O campo se chama Altura em metros, ou Altura em pés se o projeto usa pés e milhas. Valores acima de 1000 metros são ignorados.
 
 ### Atributos e descrições
 
-Clique em um elemento importado e escolha **Ver informações** para ver a tabela de atributos do arquivo. Descrições com HTML aparecem como texto simples, sem o código.
+Clique em um elemento importado para abrir a ficha dele, que traz a tabela de atributos do arquivo. Descrições com HTML aparecem como texto simples, sem o código.
 
 ### Links dentro de um KML
 
@@ -371,15 +371,16 @@ Os atalhos ficam em **Configurações do programa**, na seção **Atalhos de tec
 | Desmarcar todos os lugares | Ctrl+Shift+D |
 | Abrir todas as pastas | Ctrl+Shift+E |
 | Fechar todas as pastas | Ctrl+Shift+R |
+| Documentação | F1 |
 
 Regras:
 
-- Um atalho não dispara enquanto você digita em um campo, nem com uma janela aberta, nem dentro de um menu. A exceção é **Salvar agora**: ele funciona mesmo com o cursor em um campo ou com uma janela aberta, desde que o atalho use Ctrl ou Alt.
+- Um atalho não dispara enquanto você digita em um campo, nem com uma janela aberta, nem dentro de um menu. A exceção é **Salvar agora**: ele funciona mesmo com o cursor em um campo ou com uma janela aberta, desde que o atalho use Ctrl ou Alt. A tecla **F1** abre a Documentação mesmo com o cursor em um campo, mas não com outra janela aberta.
 - Se a combinação já é usada por outra ação, o programa recusa e mostra o nome da ação que a usa. Troque antes aquele atalho, ou escolha outra combinação.
 - Algumas combinações são recusadas porque são do sistema ou dos campos de texto. Exemplos: Tab, Esc, Enter, Backspace, Delete, as setas, Ctrl+C, Ctrl+V, Ctrl+X, Ctrl+A, Ctrl+Z e Alt+F4. Combinações com Ctrl+Alt também são recusadas, porque esse conjunto é usado para digitar símbolos.
 - Enquanto desenha, **Enter** conclui, **Esc** cancela e **Backspace** apaga o último ponto. Essas três teclas são fixas. Nos menus, as setas andam pelas opções, e **Esc** fecha o menu ou a janela.
 
-O globo ainda não se move pelo teclado. Use o mouse para girar, aproximar e inclinar.
+Girar e arrastar o globo ainda não se fazem pelo teclado; use o mouse. Norte, inclinar, aproximar e afastar têm atalho.
 
 ## Menu do botão direito
 
@@ -396,7 +397,7 @@ Algumas regras:
 
 - O menu não abre enquanto você desenha ou mede. Também não abre quando o clique é no céu, fora do globo.
 - Se o clique for sobre um marcador, as coordenadas e o endereço são os do marcador.
-- Se o clique for sobre um lugar seu, a lista também traz **Editar**, **Ocultar** e **Remover**. Em um dado ligado a um endereço, a lista não oferece **Editar** nem **Remover**, porque esses dados não podem ser alterados aqui.
+- Se o clique for sobre um lugar seu, a lista também traz **Editar**, **Ocultar** e **Remover**. Em um dado ligado a um endereço, a lista não oferece **Editar**, **Ocultar** nem **Remover**, porque esses dados não podem ser editados aqui.
 - Se a busca do endereço demorar, ou o computador não conseguir copiar sozinho, o aviso traz um botão **Copiar**.
 - Enquanto aparece **Procurando o endereço…**, o botão **Fechar** desiste da busca.
 - O menu fecha quando a vista se move.
@@ -407,26 +408,31 @@ Arrastar com o botão direito continua dando zoom.
 
 No menu **Ajuda** estão estas opções:
 
+- **Documentação**: abre esta ajuda dentro do programa, com índice e busca. Funciona sem internet. Também abre pela tecla **F1**, que pode ser trocada.
 - **Mapas de satélite para importar**: abre no navegador o guia de mapas.
 - **Página do projeto**: abre no navegador a página do GloboLivre.
-- **Relatar um problema**: abre no navegador a página para contar o que aconteceu.
+- **Relatar um problema**: abre no navegador a página para contar o que aconteceu. Por enquanto, essa página é a do GitHub.
+
+A Documentação abre dentro do programa, e os outros itens abrem no navegador.
+
+Na janela da Documentação, o índice fica à esquerda e o texto à direita. O campo de busca procura em todo o texto. Clique em um resultado para ver o trecho, ou aperte **Enter** para ir ao primeiro. **Esc** fecha a janela. Quando um texto diz **Veja** seguido de um nome em negrito, esse nome é um botão que leva à seção correspondente.
 
 ## Privacidade e segurança
 
-O projeto fica no lugar do computador que você escolheu. O programa não envia o projeto para nenhum serviço. O que sai do computador são só os pedidos listados abaixo, e apenas quando você usa cada recurso.
+O projeto fica no lugar do computador que você escolheu. O programa não envia o projeto para nenhum serviço. O que sai do computador são os pedidos listados abaixo. Alguns saem sozinhos, ao abrir o programa, sem você escolher nada: o primeiro item trata disso.
 
 ### O que sai do computador
 
+- **Tela inicial**: ao abrir o programa, as miniaturas dos três mapas prontos (satélite da NASA, OpenStreetMap e OpenTopoMap) são baixadas dos servidores desses mapas. Também saem sozinhas a frase da tela inicial e a procura de atualizações, se essas opções estiverem ligadas.
 - **Mapas**: os servidores de cada mapa que você escolheu (satélite da NASA, OpenStreetMap, OpenTopoMap, ou o endereço que você colou) recebem os pedidos das imagens. Como em qualquer site, eles veem o endereço de rede do seu computador. Em um serviço WMS, a lista de mapas é pedida ao servidor ao clicar em **Ver mapas do serviço**, e as imagens são pedidas quando o mapa aparece no globo.
 - **Relevo**: quando o relevo está ligado, o programa baixa os dados de altura do Terrain Tiles, hospedado pela Amazon.
 - **Busca por nome**: o texto digitado vai para o Nominatim, um serviço de busca de nomes e endereços do OpenStreetMap. Só as coordenadas em um dos formatos aceitos, listados em **Buscar**, não saem do computador. Qualquer outro texto é tratado como nome e sai.
 - **Copiar endereço**, no menu do botão direito: as coordenadas do ponto vão para o Nominatim, do OpenStreetMap, só quando você escolhe essa opção.
-- **Frase da tela inicial**: o programa pede uma página do Wikiquote (pt.wikiquote.org), no máximo uma vez por semana para cada autor. Para desligar, veja **Mostrar uma frase ao abrir** nas configurações.
+- **Frase da tela inicial**: o programa pede uma página do Wikiquote (pt.wikiquote.org), no máximo uma vez por semana para cada autor. Para desligar, use a opção **Mostrar uma frase ao abrir**, nas configurações.
 - **Atualizações**: o programa consulta o repositório de onde a pasta do programa foi baixada, ao abrir, se a opção estiver ligada, ou quando você pede.
 - **Dados ligados e links de KML**: o programa acessa os endereços que você informou e os links que vêm dentro dos arquivos.
-- **Menu Ajuda**: os itens abrem páginas no navegador, e só quando você clica.
+- **Menu Ajuda**: os itens do navegador (guia de mapas, página do projeto e relatar um problema) abrem páginas no navegador, e só quando você clica. A Documentação abre dentro do programa, sem internet.
 
-Fora isso, o programa não envia nada.
 
 ### Rede local
 
@@ -438,7 +444,7 @@ Se você abrir um projeto que traz esses endereços, sem ter sido você quem o c
 - **Abrir sem acessar**: abre o projeto, mas o que depende desses endereços fica de fora. Nada é apagado. Essa é a opção padrão.
 - **Permitir**: o programa acessa esses endereços para este projeto.
 
-Há um caso ainda em correção: um mapa ou dado que redireciona as imagens para a rede local pode não pedir a sua permissão. Por isso, abra projetos só de pessoas em quem você confia.
+Há dois limites conhecidos, ambos em correção: um nome público que aponta para a rede local pode não ser recusado, e um mapa que redireciona as imagens para a rede local pode carregar sem pedir a sua permissão. Por isso, abra projetos só de pessoas em quem você confia.
 
 **Permitir** fica guardado neste computador, para este projeto, e não vai dentro do arquivo `.globolivre`. **Abrir sem acessar** vale só para aquela vez, e o programa pergunta de novo na próxima abertura. Enquanto isso, os mapas e dados nesses endereços aparecem como **Bloqueado: rede local**.
 
@@ -493,4 +499,4 @@ Se a opção **Procurar ao abrir o programa** estiver ligada, o programa faz ess
 - **Não consigo atualizar**: a mensagem **Esta cópia não veio do Git** indica que a pasta do programa não foi baixada pelo Git. Veja **Atualizações**.
 - **Bloqueado: rede local**: o mapa ou o dado ligado usa um endereço da sua rede. Veja **Rede local**.
 - **Um dado ligado mostra erro**: o conteúdo anterior continua no globo. Tente **Atualizar**.
-- **A tela parou de responder**: o programa volta à tela inicial e avisa. O que já foi salvo continua no arquivo do projeto.
+- **A tela do GloboLivre parou de funcionar**: o programa volta à tela inicial e avisa. O que já foi salvo continua no arquivo do projeto.

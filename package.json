@@ -1,7 +1,7 @@
 {
   "name": "globolivre",
   "productName": "GloboLivre",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Globo 3D livre em que você escolhe os mapas",
   "license": "GPL-3.0-or-later",
@@ -11,8 +11,8 @@
     "postinstall": "node node_modules/electron/install.js",
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.electron.json && vite build",
     "start": "npm run build && electron .",
-    "test": "node --test teste/unidade.test.ts teste/dados.test.ts teste/vetores.test.ts teste/robustez.test.ts teste/protecao.test.ts teste/endereco.test.ts teste/etapa-a.test.ts teste/arvore.test.ts teste/wms.test.ts",
-    "test:tela": "npm run build && node teste/tela.mjs && node teste/tela-dados.mjs && node teste/tela-formatos.mjs && node teste/tela-menus.mjs && node teste/tela-wms.mjs"
+    "test": "node --test teste/unidade.test.ts teste/dados.test.ts teste/vetores.test.ts teste/robustez.test.ts teste/protecao.test.ts teste/endereco.test.ts teste/etapa-a.test.ts teste/arvore.test.ts teste/wms.test.ts teste/markdown.test.ts",
+    "test:tela": "npm run build && node teste/tela.mjs && node teste/tela-dados.mjs && node teste/tela-formatos.mjs && node teste/tela-menus.mjs && node teste/tela-wms.mjs && node teste/tela-ajuda.mjs"
   },
   "dependencies": {
     "cesium": "^1.148.1",

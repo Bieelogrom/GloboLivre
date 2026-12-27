@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
-export type Item = { nome: string; atalho?: string; marcado?: boolean; acao(): void } | '-';
+export type Item = { nome: string; atalho?: string; marcado?: boolean; devolveFoco?: boolean; acao(): void } | '-';
 export interface GrupoMenu { nome: string; itens: Item[] }
 
 /** Barra de menus: clique ou setas para andar, Esc para fechar. */
@@ -40,7 +40,12 @@ export function Menu({ grupos }: { grupos: GrupoMenu[] }) {
             <div className="itens" role="menu" aria-label={g.nome}>
               {g.itens.map((it, k) => it === '-' ? <hr key={k} /> : (
                 <button key={it.nome} role={it.marcado === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={it.marcado} aria-keyshortcuts={it.atalho}
-                  onClick={() => { setAberto(null); it.acao(); }}>
+                  onClick={() => {
+                    // Quem abre uma janela deixa o foco no menu, para ele voltar ali quando ela fechar.
+                    if (it.devolveFoco) ref.current?.querySelector<HTMLElement>(`[data-grupo="${i}"]`)?.focus();
+                    setAberto(null);
+                    it.acao();
+                  }}>
                   <i aria-hidden="true">{it.marcado ? '✓' : ''}</i>{it.nome}{it.atalho && <kbd data-atalho={it.atalho} />}
                 </button>
               ))}

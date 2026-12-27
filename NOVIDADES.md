@@ -1,15 +1,18 @@
 # Novidades do GloboLivre
 
-## 0.2.0 - em preparação
+## 0.2.0 - 2026-12-27
 
 ### Novo
 
-- Mapas por serviço WMS: cole o endereço de um serviço de mapas, escolha um mapa do serviço e mostre-o no globo. O serviço precisa oferecer o sistema EPSG:3857.
-- Arquivos de dados geográficos em formatos comuns, como Shapefile, GeoPackage e MapInfo (`.mif`), abertos e mostrados no globo.
-- Leitura de coordenadas em UTM e em outros sistemas usados no Brasil. Se o arquivo não disser qual sistema usa, o programa pergunta.
-- Prédios em 3D: um polígono com altura vira um prédio que sai do chão.
+- Mapas por serviço WMS, como fotos aéreas de prefeituras e órgãos públicos, onde o serviço oferecer imagens detalhadas. Cole o endereço do serviço e escolha o mapa. O serviço precisa oferecer o sistema EPSG:3857.
+- Menu do botão direito no globo: criar marcador, copiar coordenadas e endereço, medir a partir do ponto e centralizar a vista.
+- Documentação do programa, com índice e busca. Abre no menu **Ajuda** ou pela tecla **F1**, e funciona sem internet.
+- Bloco **Novidades** na tela inicial, com as mudanças mais recentes. **Ver todas** mostra o histórico completo.
+- Arquivos de dados geográficos em formatos comuns, como Shapefile, GeoPackage e MapInfo (`.mif`), abertos e mostrados no globo (em teste).
+- Leitura de coordenadas em UTM e em outros sistemas usados no Brasil. Se o arquivo não disser qual sistema usa, o programa pergunta (em teste).
+- Prédios em 3D: um polígono com altura vira um prédio que sai do chão (em teste).
+- Ao abrir um projeto recebido com um endereço da rede local disfarçado, o programa também pede a sua permissão antes de acessar a rede.
 - Formatos de coordenadas, separador decimal e endereço escolhidos nas configurações do programa. Pelo botão direito, dá para copiar em outro formato sem mudar a configuração.
-- Menu do botão direito no globo: criar marcador, copiar coordenadas, copiar endereço, copiar em outro formato, medir a partir daqui e centralizar a vista. Sobre um lugar seu, o menu traz também editar, ocultar e remover. Em dados ligados a um endereço, não há editar nem remover.
 - Tamanho da fonte escolhido nas configurações: pequena, normal, grande ou muito grande.
 - Atalhos de teclado que podem ser trocados nas configurações, com aviso quando uma tecla já está em uso e opção de voltar ao padrão.
 - Mostrar ou ocultar todos os lugares de uma vez, com opção de desfazer.
@@ -25,7 +28,6 @@
 
 ### Corrigido
 
-- Um projeto recebido com um endereço da rede local disfarçado agora também pede a sua permissão antes de acessar a rede.
 - O projeto é salvo mesmo quando um antivírus ou um programa de nuvem está lendo o arquivo naquele instante. O programa tenta de novo por alguns segundos.
 - O globo aparece logo ao abrir um projeto, mesmo que o servidor de relevo demore ou esteja fora do ar.
 - Ao ir até um lugar pequeno, como um prédio, a vista chega perto e no centro.

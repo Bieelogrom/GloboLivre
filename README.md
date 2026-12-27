@@ -55,7 +55,7 @@ Também estão previstos cache em disco e interface em português e inglês.
 
 Também abrirá dados profissionais, como GeoJSON, Shapefile, GeoPackage, MapInfo, GeoTIFF, 3D Tiles, GLB, OBJ e USD.
 
-**Mais adiante:** WMTS, GPX, perfil de elevação, passeios e impressão. Mapas por serviço WMS já estão em desenvolvimento.
+**Mais adiante:** WMTS, GPX, perfil de elevação, passeios e impressão. Mapas por serviço WMS já estão prontos.
 Veja a [lista completa, com prioridades](docs/funcionalidades.md).
 
 Para ver fotos de satélite, siga o guia de [mapas para importar](docs/mapas.md).
@@ -78,8 +78,9 @@ Para ver fotos de satélite, siga o guia de [mapas para importar](docs/mapas.md)
 - [ ] Shapefile, GeoPackage e MapInfo (MIF/MID), com conversão de coordenadas e prédios erguidos pela altura (em teste)
 - [ ] Outros formatos profissionais: GeoTIFF, 3D Tiles, GLB, OBJ e USD
 - [ ] Interface em inglês
-- [ ] Menu do botão direito no globo, tamanho da fonte, atalhos configuráveis, marcar e desmarcar lugares, abrir e fechar pastas, e formatos de coordenadas e endereços (em andamento)
-- [ ] Documentação dentro do programa, pelo menu Ajuda, e bloco Novidades na tela inicial (em andamento)
+- [x] Formatos de coordenadas e endereços configuráveis
+- [x] Documentação dentro do programa, pelo menu Ajuda e pela tecla F1, e bloco Novidades na tela inicial
+- [x] Menu do botão direito no globo, tamanho da fonte, atalhos configuráveis, marcar e desmarcar lugares, e abrir e fechar pastas
 - [ ] Instalador
 
 ## Rodar pelo código
