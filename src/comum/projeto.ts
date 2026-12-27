@@ -53,8 +53,9 @@ const opcao = <T extends string>(v: unknown, lista: readonly T[], padrao: T) => 
 /** Devolve o motivo de a URL não servir como mapa, ou null se servir. */
 export function erroUrlMapa(url: string): string | null {
   if (!/^https?:\/\/[^/{}\s]*[^/\s]+\//i.test(url)) return 'O endereço precisa começar com https:// ou http://.';
+  if (url.includes('{bbox-epsg-3857}')) return null; // WMS: a área de cada quadro vai no lugar do campo
   if (!url.includes('{z}') || !url.includes('{x}') || !(url.includes('{y}') || url.includes('{-y}')))
-    return 'O endereço precisa conter {z}, {x} e {y}.';
+    return 'O endereço precisa conter {z}, {x} e {y}, ou {bbox-epsg-3857} (serviço WMS).';
   return null;
 }
 

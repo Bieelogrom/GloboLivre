@@ -55,7 +55,7 @@ Também estão previstos cache em disco e interface em português e inglês.
 
 Também abrirá dados profissionais, como GeoJSON, Shapefile, GeoPackage, MapInfo, GeoTIFF, 3D Tiles, GLB, OBJ e USD.
 
-**Mais adiante:** WMS/WMTS, GPX, perfil de elevação, passeios e impressão.
+**Mais adiante:** WMTS, GPX, perfil de elevação, passeios e impressão. Mapas por serviço WMS já estão em desenvolvimento.
 Veja a [lista completa, com prioridades](docs/funcionalidades.md).
 
 Para ver fotos de satélite, siga o guia de [mapas para importar](docs/mapas.md).

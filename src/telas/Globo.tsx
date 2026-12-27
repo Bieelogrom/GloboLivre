@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { api, mensagem } from '../api';
-import { CATALOGO, creditoDe, novoMapa, semMaisDetalhe } from '../comum/catalogo';
+import { creditoDe, semMaisDetalhe } from '../comum/catalogo';
 import { buscar, enderecoDe, type Resultado } from '../busca';
 import { atalhoDe, type IdAtalho } from '../comum/atalhos';
 import { ESCALAS, type Config } from '../comum/config';
 import { copiar } from '../comum/copiar';
 import { medir } from '../comum/medidas';
 import {
-  coordenadasParaCopiar, descendentes, MAX_LIGACOES, erroUrlMapa, escondidos, formatarAltura, formatarArea, formatarCoordenadas, formatarDistancia, MINIMO,
+  coordenadasParaCopiar, descendentes, MAX_LIGACOES, escondidos, formatarAltura, formatarArea, formatarCoordenadas, formatarDistancia, MINIMO,
   type CopiaCoordenadas, type Ligacao, type Lugar, type Mapa, type Pasta, type Posicao, type Projeto, type TipoLugar,
 } from '../comum/projeto';
 import { escreverKml, paraBytes, paraKmz, type Conteudo } from '../comum/dados';
@@ -15,8 +15,9 @@ import { enderecosLocais, semSegredo, temSegredo } from '../comum/enderecos';
 import { GloboVivo, type PedidoDeMenu, type Ponto } from '../globo';
 import { importarArquivo, importarUrl, SistemaDesconhecido } from '../importar';
 import { useLigacoes } from '../ligacoes';
+import { AdicionarMapa } from './AdicionarMapa';
 import { Arvore, type ComandoPastas } from './Arvore';
-import { ExportarComSegredo, NotaSegredo } from './Avisos';
+import { ExportarComSegredo } from './Avisos';
 import { AdicionarDados, EditarLigacao, EditarPasta, EscolherSistema } from './Dados';
 import { Icone } from './Icone';
 import { Menu, type GrupoMenu } from './Menu';
@@ -64,6 +65,12 @@ function useSalvamento(projeto: React.RefObject<Projeto>, caminho: string) {
 let localNumeros = 'pt-BR';
 const plural = (n: number) => (n === 1 ? '1 lugar' : `${n.toLocaleString(localNumeros)} lugares`);
 type Ferramenta = TipoLugar | 'medir';
+/** A câmera está sobre a área do mapa e perto o bastante para ele ser percebido. */
+function naVista([oeste, sul, leste, norte]: [number, number, number, number], c: { lat: number; lon: number; altura: number }) {
+  const dentro = c.lat >= sul && c.lat <= norte && (oeste <= leste ? c.lon >= oeste && c.lon <= leste : c.lon >= oeste || c.lon <= leste);
+  const tamanho = Math.max((leste - oeste + 360) % 360 || leste - oeste, norte - sul) * 111_000; // em metros, aproximado
+  return dentro && c.altura <= Math.max(tamanho * 4, 20_000);
+}
 const FERRAMENTAS: { tipo: Ferramenta; nome: string; dica: string }[] = [
   { tipo: 'ponto', nome: 'Marcador', dica: 'Clique no lugar que quer marcar.' },
   { tipo: 'caminho', nome: 'Caminho', dica: 'Clique para traçar o caminho.' },
@@ -87,7 +94,7 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
   const [ferramenta, setFerramenta] = useState<Ferramenta | null>(null);
   const [pontos, setPontos] = useState<Posicao[]>([]);
   const [editando, setEditando] = useState<Lugar | null>(null);
-  const [aviso, setAviso] = useState<{ texto: string; desfazer?: () => void; fixo?: boolean } | null>(null);
+  const [aviso, setAviso] = useState<{ texto: string; desfazer?: () => void; ir?: () => void; mapa?: { id: string; area: [number, number, number, number] }; fixo?: boolean } | null>(null);
   // Recado das cópias, em lugar próprio para nunca tirar da tela um aviso com Desfazer.
   const [copiado, setCopiado] = useState<{ texto: string; copiar?: () => void; fixo?: boolean } | null>(null);
   const [menu, setMenu] = useState<PedidoDeMenu | null>(null);
@@ -159,6 +166,8 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
       vista: (altura, direcao, lat) => setVista({ altura, direcao, lat }), ponteiro: setPonto,
       falhaNoMapa: (id) => setFalhas((f) => (f.has(id) ? f : new Set(f).add(id))),
       camera: (camera) => {
+        // Chegou à área do mapa por qualquer caminho: o aviso de que ele está fora da vista perde o sentido.
+        setAviso((x) => (x?.mapa && naVista(x.mapa.area, camera) ? null : x));
         // Ao abrir, o globo avisa que parou na posição já gravada: isso não é uma mudança.
         const c = atual.current.camera;
         if (Math.abs(c.lat - camera.lat) < 1e-6 && Math.abs(c.lon - camera.lon) < 1e-6 && Math.abs(c.altura / camera.altura - 1) < 1e-4
@@ -177,6 +186,8 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
     return () => { globo.current = null; g.destruir(); };
   }, [inicial, agendar]);
   useEffect(() => { globo.current?.mapas(mapasNoGlobo); }, [mapasNoGlobo]);
+  // O aviso sobre um mapa sai junto com ele.
+  useEffect(() => { setAviso((x) => (x?.mapa && !projeto.mapas.some((m) => m.id === x.mapa!.id) ? null : x)); }, [projeto.mapas]);
   useEffect(() => { globo.current?.relevo(projeto.relevo); }, [projeto.relevo]);
   useEffect(() => { globo.current?.lugares(noGlobo, ocultos); }, [noGlobo, ocultos]);
   useEffect(() => { globo.current?.rascunho(ferramenta ? pontos : null, ferramenta === 'poligono'); }, [ferramenta, pontos]);
@@ -238,6 +249,13 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
     setAviso({ texto: `“${l.nome}” foi removido.`, desfazer: () => { mudar({ lugares: atual.current.lugares.toSpliced(i, 0, l) }); setAviso(null); } });
   }
   const ir = (p: Posicao[]) => { void globo.current?.voarPara(p); };
+  /** Um mapa que só cobre uma região pode ficar fora da vista, e pareceria não funcionar. */
+  function adicionarMapa(m: Mapa, area?: [number, number, number, number] | null) {
+    mudar({ mapas: [m, ...atual.current.mapas] });
+    if (!area || !globo.current || naVista(area, globo.current.camera())) return;
+    setAviso({ texto: `“${m.nome}” foi adicionado, mas fica fora do que você está vendo.`, fixo: true, mapa: { id: m.id, area },
+      ir: () => { globo.current?.voarParaArea(area); setAviso(null); } });
+  }
   function guardarPasta(p: Pasta) {
     const l = atual.current.pastas;
     mudar({ pastas: l.some((x) => x.id === p.id) ? l.map((x) => (x.id === p.id ? p : x)) : [...l, p] });
@@ -563,7 +581,7 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
         )}
         <div className="avisos">
           {copiado && <div className="aviso aviso-copia" role="status">{copiado.texto}{copiado.copiar && <button onClick={copiado.copiar}>Copiar</button>}{copiado.fixo && <button onClick={fecharCopiado}>Fechar</button>}</div>}
-          {aviso && <div className="aviso" role="status">{aviso.texto}{aviso.desfazer && <button onClick={aviso.desfazer}>Desfazer</button>}{aviso.fixo && <button onClick={() => setAviso(null)}>Fechar</button>}</div>}
+          {aviso && <div className="aviso" role="status">{aviso.texto}{aviso.desfazer && <button onClick={aviso.desfazer}>Desfazer</button>}{aviso.ir && <button onClick={aviso.ir}>Ir até o mapa</button>}{aviso.fixo && <button onClick={() => setAviso(null)}>Fechar</button>}</div>}
           {lendo && <div className="aviso" role="status">Lendo os dados…<button onClick={() => { lendo.abort(); setLendo(null); }}>Cancelar</button></div>}
         </div>
 
@@ -598,7 +616,7 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
           <div className="acoes"><button className="esquerda" onClick={aoConfigurar}>Configurações do programa</button><button className="principal">Concluir</button></div>
         </form>
       </dialog>
-      <AdicionarMapa ref={adicionar} aoAdicionar={(m) => mudar({ mapas: [m, ...projeto.mapas] })} />
+      <AdicionarMapa ref={adicionar} aoAdicionar={adicionarMapa} />
       {editando && <EditarLugar key={editando.id} lugar={editando} projeto={projeto} novo={!projeto.lugares.some((l) => l.id === editando.id)}
         aoGuardar={guardar} aoRemover={remover} aoCancelar={() => setEditando(null)} />}
       {vendo && <EditarLugar key={vendo.id} lugar={vendo} projeto={projeto} leitura novo={false} aoGuardar={() => {}} aoRemover={() => {}} aoCancelar={() => setVendo(null)} />}
@@ -702,41 +720,6 @@ function EditarLugar({ lugar, projeto, novo, leitura = false, aoGuardar, aoRemov
             <button type="button" onClick={aoCancelar}>{novo ? 'Descartar' : 'Cancelar'}</button>
             <button className="principal">Guardar</button></>}
         </div>
-      </form>
-    </dialog>
-  );
-}
-
-function AdicionarMapa({ ref, aoAdicionar }: { ref: React.RefObject<HTMLDialogElement | null>; aoAdicionar(m: Mapa): void }) {
-  const [erro, setErro] = useState('');
-  const [endereco, setEndereco] = useState('');
-  function enviar(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    const campo = (n: string) => String(f.get(n) ?? '').trim();
-    const problema = erroUrlMapa(campo('url'));
-    if (problema) { setErro(problema); return; }
-    aoAdicionar(novoMapa({ nome: campo('nome') || new URL(campo('url')).hostname, url: campo('url'), credito: campo('credito'), nivelMax: Number(campo('nivel')) }));
-    e.currentTarget.reset();
-    setEndereco('');
-    setErro('');
-    ref.current?.close();
-  }
-  return (
-    <dialog ref={ref} aria-label="Adicionar mapa">
-      <h2>Adicionar mapa</h2>
-      <div className="prontos">
-        {CATALOGO.map((m) => <button key={m.chave} onClick={() => { aoAdicionar(novoMapa(m)); ref.current?.close(); }}>{m.nome}</button>)}
-      </div>
-      <form onSubmit={enviar} noValidate>
-        <h3>Ou cole a URL de um mapa da web</h3>
-        <label>Endereço<input name="url" spellCheck={false} placeholder="https://servidor/{z}/{x}/{y}.png" onChange={(e) => setEndereco(e.target.value)} /></label>
-        <NotaSegredo url={endereco} />
-        <label>Nome<input name="nome" maxLength={120} /></label>
-        <label>Autor ou fonte<input name="credito" maxLength={300} /></label>
-        <label>Nível máximo de detalhe<input name="nivel" type="number" min="0" max="24" defaultValue="19" /></label>
-        <p className="erro" role="alert">{erro}</p>
-        <div className="acoes"><button type="button" onClick={() => ref.current?.close()}>Cancelar</button><button className="principal">Adicionar</button></div>
       </form>
     </dialog>
   );

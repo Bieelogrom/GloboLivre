@@ -142,3 +142,12 @@ dialog .acoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 
 .menu-globo span { display: grid; } .menu-globo small { font-weight: 400; font-size: calc(12px * var(--f)); color: var(--suave); font-variant-numeric: tabular-nums; }
 .configuracoes fieldset fieldset { margin-top: 10px; } .configuracoes .modos { gap: 4px; } .configuracoes .modos label { font-weight: 400; } .configuracoes .modos > legend { font-weight: 400; }
 .configuracoes .modos input { width: 17px; height: 17px; flex: none; } .configuracoes .modos small { color: var(--suave); }
+/* Lista de mapas de um serviço: rola dentro do diálogo, que também rola quando a janela é pequena. */
+.adicionar-mapa .camadas { display: grid; align-content: start; max-height: min(260px, 34vh); overflow-y: auto; background: var(--campo); border: 1px solid var(--borda); border-radius: 9px; padding: 4px; }
+.adicionar-mapa .camadas label { display: flex; align-items: flex-start; gap: 9px; padding: 6px 8px; border-radius: 7px; font-weight: 500; cursor: pointer; scroll-margin: 4px; }
+.camadas label:hover, .camadas label:has(:checked) { background: var(--realce); }
+.camadas input { flex: none; width: 17px; height: 17px; margin: 2px 0 0; } .camadas span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.camadas small { font-weight: 400; font-size: calc(12px * var(--f)); color: var(--suave); }
+.condicoes { display: grid; gap: 6px; max-height: 110px; overflow-y: auto; font-size: calc(13px * var(--f)); overflow-wrap: anywhere; white-space: pre-line; }
+.adicionar-mapa .erro:empty { display: none; } .adicionar-mapa .contagem { margin-top: -8px; }
+.consulta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }

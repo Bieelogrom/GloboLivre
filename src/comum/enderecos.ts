@@ -9,16 +9,18 @@ export const ehLocal = (nome: string): boolean =>
 
 const servidor = (url: string): string | null => { try { return new URL(url).hostname; } catch { return null; } };
 
+/** Fim de nome público: ponto e um sufixo só de letras (ou internacional), que nunca é lido como número de IP. */
+const SUFIXO = /\.(xn--[a-z0-9-]+|[a-z]{2,})\.?$/i;
+
 /** Diz se o endereço, ou um modelo de mapa depois de preenchido, pode chegar à rede local. */
 function alcancaRedeLocal(url: string): boolean {
-  // {s} vira a, b ou c (o padrão do globo): confere as três formas.
-  return ['a', 'b', 'c'].some((s) => {
-    const comS = url.replaceAll('{s}', s);
-    // Os outros campos viram números. Se mudam o nome do servidor, ele pode virar qualquer um: tratado como local.
-    const [um, dois] = ['1', '2'].map((n) => servidor(comS.replace(/\{[^{}]*\}/g, n)));
-    if (/\{[^{}]*\}/.test(comS) && (um === null || um !== dois)) return true;
-    return !!um && (ehLocal(um) || ehLocal(um.replace(/\.$/, '')));
-  });
+  // O motor do globo desfaz %7B e %7D antes de preencher o modelo: confere o endereço como ele o verá.
+  const modelo = url.replace(/%7b/gi, '{').replace(/%7d/gi, '}');
+  // Os campos viram números. Se um muda o nome do servidor, ou sobra chave nele, só um nome público escapa.
+  const [um, dois] = ['1', '2'].map((n) => servidor(modelo.replace(/\{[^{}]*\}/g, n)));
+  if (um === null || dois === null) return true; // servidor que não se entende
+  const variavel = um !== dois || /[{}]|%7[bd]/i.test(um);
+  return [um, dois].some((h) => ehLocal(h) || ehLocal(h.replace(/\.$/, '')) || (variavel && !SUFIXO.test(h)));
 }
 
 /** Endereços distintos de mapas e dados ligados do projeto cujo servidor é da rede local. */

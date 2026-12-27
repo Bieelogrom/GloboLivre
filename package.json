@@ -11,8 +11,8 @@
     "postinstall": "node node_modules/electron/install.js",
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.electron.json && vite build",
     "start": "npm run build && electron .",
-    "test": "node --test teste/unidade.test.ts teste/dados.test.ts teste/vetores.test.ts teste/robustez.test.ts teste/protecao.test.ts teste/endereco.test.ts teste/etapa-a.test.ts teste/arvore.test.ts",
-    "test:tela": "npm run build && node teste/tela.mjs && node teste/tela-dados.mjs && node teste/tela-formatos.mjs && node teste/tela-menus.mjs"
+    "test": "node --test teste/unidade.test.ts teste/dados.test.ts teste/vetores.test.ts teste/robustez.test.ts teste/protecao.test.ts teste/endereco.test.ts teste/etapa-a.test.ts teste/arvore.test.ts teste/wms.test.ts",
+    "test:tela": "npm run build && node teste/tela.mjs && node teste/tela-dados.mjs && node teste/tela-formatos.mjs && node teste/tela-menus.mjs && node teste/tela-wms.mjs"
   },
   "dependencies": {
     "cesium": "^1.148.1",

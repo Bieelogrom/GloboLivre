@@ -90,7 +90,7 @@ Um projeto guarda os mapas importados, os lugares, a posição da câmera e as c
 | 5.12 | Seguir links de rede dentro do KML, com limite de quantidade | P1 |
 | 5.5 | GPX | P2 |
 | 5.6 | CSV e TXT com coordenadas | P2 |
-| 5.8 | Camadas WMS e WMTS | P2 |
+| 5.8 | Camadas WMS e WMTS (WMS feito; WMTS ainda não) | P2 |
 | 5.9 | DGN | P3 |
 
 ### Requisitos funcionais: formatos obrigatórios
@@ -224,7 +224,7 @@ Um formato só conta como pronto depois de testado com um arquivo real, conferin
 | 13.1 | Importar um mapa da web e exibi-lo no globo, colando a URL (XYZ/TMS) | P1 |
 | 13.2 | Catálogo de mapas prontos para adicionar com um clique | P1 |
 | 13.3 | Várias camadas de mapa: ordem, transparência, mostrar/ocultar | P1 |
-| 13.4 | Importar mapas por WMS e WMTS (mesmo que 5.8) | P2 |
+| 13.4 | Importar mapas por WMS e WMTS (mesmo que 5.8; WMS feito, WMTS ainda não) | P2 |
 | 13.5 | Importar mapa de arquivo local: MBTiles e PMTiles (GeoTIFF está em 5.7) | P2 |
 | 13.6 | Importar fonte de relevo por URL | P2 |
 | 13.7 | Exportar e importar a lista de mapas, para compartilhar | P2 |

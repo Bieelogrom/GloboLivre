@@ -6,7 +6,7 @@ import test from 'node:test';
 import { Confianca, MAX_ARQUIVO, MAX_ENDERECOS, MAX_PROJETOS } from '../electron/confianca.ts';
 import { ehLocal as ehLocalPrincipal } from '../electron/enderecos.ts';
 import { ehLocal, enderecosLocais, semSegredo, temSegredo } from '../src/comum/enderecos.ts';
-import { lerProjeto } from '../src/comum/projeto.ts';
+import { erroUrlMapa, lerProjeto } from '../src/comum/projeto.ts';
 
 const projeto = (mapas: string[], ligacoes: string[] = []) => lerProjeto({
   formato: 'globolivre-projeto', versao: 2,
@@ -33,6 +33,19 @@ test('campos do modelo no nome do servidor não escapam da checagem', () => {
     '1{z}.0.0.1', '192.168.0.{z}56', '{-y}', 'nas{s}', 'localhost:80', '2130706433', '0x7f.1', 'router.', 'user:x@10.0.0.1'])
     assert.equal(local(s), true, s);
   for (const s of ['{s}.tile.exemplo.org', 'tile-{s}.exemplo.org', 'exemplo.org', 'exemplo.org:8080', '8.8.8.8']) assert.equal(local(s), false, s);
+});
+
+test('chaves codificadas e servidor que não se entende não escapam da pergunta', () => {
+  for (const s of ['192.168.0.%7Bz%7D', '192.168.0.%7bz%7d', '%7Bs%7D', 'nas%7Bs%7D', '%7Bx%7D.168.0.1', '192.168.0.%EF%BD%9Bz%EF%BD%9D', '192.168.0.{z',
+    '10.0.0.{a-c}', 'nas.lo{s}al', 'x.lan{z}', '192.168.0.{westDegrees}', '[fd00::{z}]', '999.999.999.999', '%25'])
+    assert.equal(local(s), true, s);
+  for (const s of ['{a-c}.tile.exemplo.org', '%7Bs%7D.tile.exemplo.org', '{abc}.exemplo.org', 'tile.{s}.org', 'a{s}.exemplo.com.br.', '{s}.exemplo.org:{z}', 'exemplo.xn--p1ai'])
+    assert.equal(local(s), false, s);
+  // Fora do servidor, o campo não muda nada.
+  assert.deepEqual(enderecosLocais(projeto(['https://a.org/%7Bz%7D/{x}/{y}.png?bbox={bbox-epsg-3857}'], ['https://a.org/x.kml?q=%7B1%7D'])), []);
+  const disfarcado = 'http://192.168.0.%7Bz%7D/{z}/{x}/{y}.png';
+  assert.equal(erroUrlMapa(disfarcado), null); // o arquivo abre, e quem protege é a pergunta
+  assert.deepEqual(enderecosLocais(projeto([disfarcado], [disfarcado])), [disfarcado]);
 });
 
 test('senha ou chave no endereço', () => {

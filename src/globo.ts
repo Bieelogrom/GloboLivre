@@ -238,7 +238,9 @@ export class GloboVivo {
   private criarCamadas(m: Mapa): ImageryLayer[] {
     const credito = creditoDe(m);
     const provedor = new UrlTemplateImageryProvider({
-      url: m.url.replaceAll('{-y}', '{reverseY}'), maximumLevel: m.nivelMax,
+      // {bbox-epsg-3857} é o pedido de um mapa WMS: a área do quadro, em metros.
+      url: m.url.replaceAll('{-y}', '{reverseY}').replaceAll('{bbox-epsg-3857}', '{westProjected},{southProjected},{eastProjected},{northProjected}'),
+      maximumLevel: m.nivelMax,
       credit: credito ? new Credit(credito.replace(/&/g, '&amp;').replace(/</g, '&lt;'), true) : undefined,
     });
     provedor.errorEvent.addEventListener(() => this.avisos.falhaNoMapa(m.id));

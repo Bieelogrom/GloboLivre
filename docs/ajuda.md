@@ -30,6 +30,8 @@ Um projeto guarda os mapas, os lugares, as pastas, os dados ligados, a vista do 
 4. Confira **Unidades**, **Coordenadas** e **Mostrar relevo 3D**. Os valores iniciais vêm das configurações do programa.
 5. Clique em **Criar projeto** e escolha onde guardar o arquivo. A janela sugere a pasta Documentos e o nome do projeto.
 
+Um serviço WMS não serve como mapa base na criação. Crie o projeto com outro mapa base e adicione o serviço depois, em **Adicionar mapa**.
+
 ### Abrir um projeto
 
 Clique em **Abrir projeto…** e escolha um arquivo `.globolivre`. Você também pode clicar em um item da lista **Recentes**, que guarda até 12 projetos.
@@ -80,7 +82,7 @@ Os mesmos comandos estão no menu **Ver**, com os nomes Norte para cima, Inclina
 
 - À esquerda: as **coordenadas** do ponto sob o mouse, no formato escolhido no projeto. Quando o relevo está ligado, aparece também a **elevação** desse ponto.
 - No centro: o aviso **Este mapa não tem mais detalhe**, quando a vista passa do que o mapa consegue mostrar. Veja **Mapas**.
-- À direita: a **altitude da câmera**, que é a altura da vista, nas unidades do projeto.
+- À direita: a **altitude da câmera**, que é a altura da vista, nas unidades do projeto. Ela conta desde o nível do mar. Por isso, com o relevo ligado, em lugares altos (como boa parte de São Paulo, acima de 700 metros), a imagem pode ficar borrada se a vista chegar perto demais do chão.
 
 ### Painel lateral
 
@@ -190,14 +192,40 @@ Em **Adicionar mapa**, ou em **Adicionar > Mapa da web…**, a lista traz três 
 
 ### Mapa por endereço
 
-Na mesma janela, em **Ou cole a URL de um mapa da web**, informe:
+Na mesma janela, em **Ou cole o endereço de um mapa da web**, informe:
 
-- **Endereço**: começa com `https://` ou `http://` e tem `{z}`, `{x}` e `{y}`, que o programa troca pela posição de cada pedaço do mapa. Um exemplo é `https://servidor/{z}/{x}/{y}.png`.
+- **Endereço**: começa com `https://` ou `http://` e tem `{z}`, `{x}` e `{y}`, que o programa troca pela posição de cada pedaço do mapa. Um exemplo é `https://servidor/{z}/{x}/{y}.png`. Também vale o endereço de um serviço WMS. Veja **Serviço WMS**.
 - **Nome**: como o mapa aparece na lista.
 - **Autor ou fonte**: a atribuição do mapa. Ela aparece na tela e na imagem salva.
-- **Nível máximo de detalhe**: até onde o mapa tem imagens. O padrão é 19. Se não souber, deixe o padrão.
+- **Nível máximo de detalhe**: até onde o mapa tem imagens. O padrão é 19. Se não souber, deixe o padrão. Esse campo não aparece para serviços WMS.
 
 Cada serviço de mapas tem termos de uso próprios, que podem mudar. Confira antes de usar e mantenha a atribuição. O guia `docs/mapas.md`, dentro da pasta do programa, traz endereços testados e os termos de cada um.
+
+### Serviço WMS
+
+WMS é um padrão para serviços de mapas: o servidor de um órgão ou de uma empresa entrega imagens do mapa sob pedido, e o GloboLivre mostra essas imagens sobre o globo.
+
+Para adicionar um serviço WMS:
+
+1. Em **Adicionar mapa**, cole o endereço do serviço.
+2. Clique em **Ver mapas do serviço**. O programa lê a lista de mapas que o serviço oferece. Se houver só um, ele já vem escolhido.
+3. Se houver mais de 8 mapas, use o campo **Filtrar mapas** para achar o que procura. A lista mostra até 200 de uma vez.
+4. Escolha um mapa da lista.
+5. Confira o **Nome** e o campo **Autor ou fonte**. Eles podem vir do serviço, com o nome técnico do mapa, e podem ser trocados. O que você editar fica, mesmo se trocar de mapa na lista.
+6. Clique em **Adicionar**.
+7. Se o mapa ficar fora da vista, aparece um aviso com o botão **Ir até o mapa**.
+
+Antes de adicionar, as taxas e as restrições de uso que o serviço informar aparecem na tela. Confira-as.
+
+Limites:
+
+- O serviço precisa oferecer o sistema de coordenadas EPSG:3857, ou os códigos 900913, 102100 ou 102113. Sem ele, o programa avisa que nenhum mapa pode ser mostrado.
+- O serviço precisa permitir que outros programas mostrem as imagens. Quando não permite, a lista abre, mas a imagem não aparece no globo.
+- A lista traz até 20.000 mapas, e o serviço pode ter até 50 MB de lista. Se tiver mais, a lista mostra o que coube, e um aviso diz quantos mapas ficaram de fora. Listas muito grandes podem travar a janela por um ou dois segundos.
+- Quando o filtro esconde o mapa escolhido, o botão **Adicionar** fica desativado. Mostre o mapa de novo pelo filtro ou escolha outro.
+- Mapas cujo nome tem `{` ou `}` não aparecem na lista.
+- Pode ser mais lento que um mapa comum, porque cada pedaço da imagem é pedido ao servidor do serviço. Ao clicar em **Ver mapas do serviço**, a lista de mapas também é pedida ao servidor.
+- Um endereço com senha ou chave fica salvo no arquivo do projeto, como nos outros mapas. Veja **Privacidade e segurança**.
 
 ### Por que o satélite fica borrado de perto
 
@@ -221,7 +249,7 @@ O que entrou no projeto aparece como uma pasta nova, com o nome do arquivo. O gl
 
 ### O que ainda não abre
 
-Ainda não são lidos: arquivos `.tab` do MapInfo, GeoTIFF, modelos 3D (GLB, OBJ e USD), 3D Tiles, arquivos GPX, CSV e TXT, e mapas WMS e WMTS.
+Ainda não são lidos: arquivos `.tab` do MapInfo, GeoTIFF, modelos 3D (GLB, OBJ e USD), 3D Tiles, arquivos GPX, CSV e TXT, e mapas WMTS. Os serviços WMS já funcionam: veja **Serviço WMS**, na seção **Mapas**.
 
 Para um `.tab`, exporte do MapInfo no formato MapInfo Interchange (`.mif`). No QGIS, exporte como MapInfo MIF ou GeoPackage.
 
@@ -389,7 +417,7 @@ O projeto fica no lugar do computador que você escolheu. O programa não envia 
 
 ### O que sai do computador
 
-- **Mapas**: os servidores de cada mapa que você escolheu (satélite da NASA, OpenStreetMap, OpenTopoMap, ou o endereço que você colou) recebem os pedidos das imagens. Como em qualquer site, eles veem o endereço de rede do seu computador.
+- **Mapas**: os servidores de cada mapa que você escolheu (satélite da NASA, OpenStreetMap, OpenTopoMap, ou o endereço que você colou) recebem os pedidos das imagens. Como em qualquer site, eles veem o endereço de rede do seu computador. Em um serviço WMS, a lista de mapas é pedida ao servidor ao clicar em **Ver mapas do serviço**, e as imagens são pedidas quando o mapa aparece no globo.
 - **Relevo**: quando o relevo está ligado, o programa baixa os dados de altura do Terrain Tiles, hospedado pela Amazon.
 - **Busca por nome**: o texto digitado vai para o Nominatim, um serviço de busca de nomes e endereços do OpenStreetMap. Só as coordenadas em um dos formatos aceitos, listados em **Buscar**, não saem do computador. Qualquer outro texto é tratado como nome e sai.
 - **Copiar endereço**, no menu do botão direito: as coordenadas do ponto vão para o Nominatim, do OpenStreetMap, só quando você escolhe essa opção.
@@ -409,6 +437,8 @@ Se você abrir um projeto que traz esses endereços, sem ter sido você quem o c
 - **Cancelar**: volta à tela inicial.
 - **Abrir sem acessar**: abre o projeto, mas o que depende desses endereços fica de fora. Nada é apagado. Essa é a opção padrão.
 - **Permitir**: o programa acessa esses endereços para este projeto.
+
+Há um caso ainda em correção: um mapa ou dado que redireciona as imagens para a rede local pode não pedir a sua permissão. Por isso, abra projetos só de pessoas em quem você confia.
 
 **Permitir** fica guardado neste computador, para este projeto, e não vai dentro do arquivo `.globolivre`. **Abrir sem acessar** vale só para aquela vez, e o programa pergunta de novo na próxima abertura. Enquanto isso, os mapas e dados nesses endereços aparecem como **Bloqueado: rede local**.
 
@@ -455,6 +485,9 @@ Se a opção **Procurar ao abrir o programa** estiver ligada, o programa faz ess
 - **Os lugares aparecem no lugar errado**: quase sempre o sistema de coordenadas está errado. Confira em qual sistema o arquivo está.
 - **Este mapa não tem mais detalhe**: afaste a vista ou adicione um mapa de maior resolução.
 - **Parte deste mapa não carregou**: falta de internet ou o servidor do mapa está fora. Tente de novo mais tarde.
+- **Nenhuma camada deste serviço pode ser mostrada no globo**: o serviço não oferece o sistema EPSG:3857. Veja **Serviço WMS**.
+- **A imagem fica borrada em lugares altos**: com o relevo ligado, a altitude conta desde o nível do mar. Afaste a vista um pouco, ou use a barra de baixo para conferir a altitude da câmera.
+- **O endereço não respondeu como um serviço WMS**: confira se o endereço está certo e se ele é de um serviço de mapas.
 - **Sem internet**: os mapas, o relevo e a busca por nome precisam da internet. Ainda não é possível usar o programa com mapas guardados no computador. Buscar por coordenadas continua funcionando.
 - **A busca não respondeu** ou **Nada encontrado**: confira a conexão, ou tente outro nome.
 - **Não consigo atualizar**: a mensagem **Esta cópia não veio do Git** indica que a pasta do programa não foi baixada pelo Git. Veja **Atualizações**.

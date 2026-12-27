@@ -4,11 +4,14 @@ import logo from '../ativos/logo-escuro.png';
 import { CATALOGO, LOCAIS, novoMapa } from '../comum/catalogo';
 import { erroUrlMapa, lerGraus, VERSAO, type Aberto, type Coordenadas, type Mapa, type Recente, type Unidades } from '../comum/projeto';
 import type { Config } from '../comum/config';
+import { pareceWms } from '../comum/wms';
 import { fraseAleatoria, type Frase } from '../frases';
 import { NotaSegredo } from './Avisos';
 import { Icone } from './Icone';
 import { Opcoes } from './Opcoes';
 
+// Aqui só entra link com {z}/{x}/{y}; o serviço WMS é escolhido já com o projeto aberto.
+const ORIENTACAO_WMS = 'Este é o endereço de um serviço de mapas (WMS). Crie o projeto com outro mapa base e, depois que ele abrir, cole o endereço em Adicionar mapa.';
 const amostra = (url: string) => url.replace('{z}', '5').replace('{x}', '11').replace('{y}', '18');
 const data = (ms: number) => new Date(ms).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -63,7 +66,7 @@ export function Inicio({ config, aoAbrir, aoConfigurar }: { config: Config; aoAb
       if (!nome.trim()) throw new Error('Dê um nome ao projeto.');
       let mapas: Mapa[] = [];
       if (base === 'url') {
-        const problema = erroUrlMapa(url.trim());
+        const problema = pareceWms(url.trim()) ? ORIENTACAO_WMS : erroUrlMapa(url.trim());
         if (problema) throw new Error(problema);
         mapas = [novoMapa({ nome: 'Meu mapa', url: url.trim(), credito: credito.trim(), nivelMax: 19 })];
       } else mapas = CATALOGO.filter((m) => m.chave === base).map(novoMapa);
@@ -141,6 +144,7 @@ export function Inicio({ config, aoAbrir, aoConfigurar }: { config: Config; aoAb
               </label>
             </div>
           )}
+          {base === 'url' && pareceWms(url.trim()) && <p className="nota" role="status">{ORIENTACAO_WMS}</p>}
           {base === 'url' && <NotaSegredo url={url} />}
 
           <div className="grade">

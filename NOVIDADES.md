@@ -4,6 +4,7 @@
 
 ### Novo
 
+- Mapas por serviço WMS: cole o endereço de um serviço de mapas, escolha um mapa do serviço e mostre-o no globo. O serviço precisa oferecer o sistema EPSG:3857.
 - Arquivos de dados geográficos em formatos comuns, como Shapefile, GeoPackage e MapInfo (`.mif`), abertos e mostrados no globo.
 - Leitura de coordenadas em UTM e em outros sistemas usados no Brasil. Se o arquivo não disser qual sistema usa, o programa pergunta.
 - Prédios em 3D: um polígono com altura vira um prédio que sai do chão.
@@ -24,6 +25,7 @@
 
 ### Corrigido
 
+- Um projeto recebido com um endereço da rede local disfarçado agora também pede a sua permissão antes de acessar a rede.
 - O projeto é salvo mesmo quando um antivírus ou um programa de nuvem está lendo o arquivo naquele instante. O programa tenta de novo por alguns segundos.
 - O globo aparece logo ao abrir um projeto, mesmo que o servidor de relevo demore ou esteja fora do ar.
 - Ao ir até um lugar pequeno, como um prédio, a vista chega perto e no centro.
