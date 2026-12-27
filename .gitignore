@@ -1,0 +1,26 @@
+# Notas e material de pesquisa: ficam só na máquina local
+/analysis/
+*.dll
+*.exe
+*.rcc
+*.qm
+
+# Projetos do Ghidra
+*.gpr
+*.rep/
+*.gzf
+*.lock
+*.lock~
+
+# Segredos
+.env
+.env.*
+!.env.example
+
+# Sistema e editores
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+.claude/

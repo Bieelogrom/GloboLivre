@@ -1,0 +1,110 @@
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="img/Vers%C3%A3o%20empilhada%2C%20fundo%20escuro%401x.png">
+    <img src="img/Logo%20principal%401x.png" alt="GloboLivre" width="560">
+  </picture>
+</h1>
+
+<p align="center">
+  <strong>Explore o mundo com os mapas que você escolher.</strong><br>
+  <em>Open source map viewer</em>
+</p>
+
+<p align="center">
+  <a href="#estado-do-projeto"><img src="https://img.shields.io/badge/estado-planejamento-FFB915?style=flat-square&labelColor=2B0F3A" alt="Estado: planejamento"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-GPLv3%2B-FF5230?style=flat-square&labelColor=2B0F3A" alt="Licença: GPLv3 ou posterior"></a>
+  <a href="#como-contribuir"><img src="https://img.shields.io/badge/contribui%C3%A7%C3%B5es-bem--vindas-FF5230?style=flat-square&labelColor=2B0F3A" alt="Contribuições bem-vindas"></a>
+</p>
+
+<p align="center">
+  <a href="#a-ideia">A ideia</a> ·
+  <a href="#primeira-versão">Primeira versão</a> ·
+  <a href="#estado-do-projeto">Estado</a> ·
+  <a href="#como-contribuir">Contribuir</a> ·
+  <a href="#autor">Autor</a> ·
+  <a href="#licença">Licença</a>
+</p>
+
+---
+
+## A ideia
+
+O GloboLivre será um globo 3D para computador, livre e de código aberto, em que **você escolhe os mapas**. Cole a URL
+de um mapa da web e ele aparece no globo, como nos plugins de mapas do QGIS. Depois é só explorar, desenhar, medir e
+salvar tudo em um projeto.
+
+> [!NOTE]
+> O projeto está em **planejamento**. Ainda não há programa para baixar.
+
+## Primeira versão
+
+O que está planejado:
+
+| | Recurso | O que você poderá fazer |
+|:---:|---|---|
+| 🎈 | **Projetos** | Criar, configurar e reabrir projetos em uma tela inicial, com janela própria |
+| 🌍 | **Globo 3D** | Navegar por imagens de satélite com relevo |
+| 🗺️ | **Seus mapas** | Importar por URL (XYZ/TMS) ou de um catálogo, em camadas com transparência |
+| 🔎 | **Busca** | Ir a um lugar pelo nome ou pelas coordenadas |
+| 📍 | **Lugares** | Criar marcadores, caminhos e polígonos, organizados em pastas |
+| 📏 | **Medição** | Medir distâncias, perímetros e áreas |
+| 📂 | **KML e KMZ** | Abrir e salvar nesses formatos |
+| 📷 | **Imagem** | Salvar a vista atual |
+
+Também estão previstos cache em disco e interface em português e inglês.
+
+**Mais adiante:** WMS/WMTS, GeoJSON, Shapefile, GPX, perfil de elevação, passeios e impressão.
+Veja a [lista completa, com prioridades](docs/funcionalidades.md).
+
+## Estado do projeto
+
+- [x] Lista de funcionalidades
+- [x] Nome e identidade visual
+- [x] Licença
+- [ ] Escolha da tecnologia
+- [ ] Mapa e relevo padrão (proposta: Sentinel-2 e Copernicus DEM, com OpenStreetMap no catálogo)
+- [ ] Janela do programa e tela inicial de projetos
+- [ ] Globo com importação de mapas por URL
+
+## Como contribuir
+
+Por enquanto, a melhor ajuda é abrir uma issue sobre a [lista de funcionalidades](docs/funcionalidades.md) ou sobre as
+decisões em aberto.
+
+> [!IMPORTANT]
+> Não envie código descompilado, shaders, ícones, texturas, textos ou outros arquivos de programas de terceiros. O
+> projeto terá código, nome e visual próprios.
+
+## Identidade visual
+
+O símbolo é um balão cujo envelope é o próprio globo. Os arquivos estão na pasta [img](img).
+
+| Símbolo | Ícone do aplicativo | Cores |
+|:---:|:---:|:---:|
+| <img src="img/S%C3%ADmbolo%20%28fundo%20transparente%29%401x.png" alt="Balão coral com os continentes em creme e cesto amarelo" width="200"> | <img src="img/Avatar%20e%20%C3%ADcone%20do%20app%401x.png" alt="Balão creme sobre fundo coral" width="200"> | <img src="img/Cores%401x.png" alt="Paleta: Coral #FF5230, Ameixa #2B0F3A, Creme #FFF3DC e Sol #FFB915" width="200"> |
+
+## Autor
+
+**Gabriel Ferreira Amorim** · São Paulo
+
+Estudante de Análise e Desenvolvimento de Sistemas (ADS) na Fatec Zona Leste e estagiário em Engenharia de Rede de
+Acesso.
+
+> Criei o GloboLivre porque quero que as pessoas continuem tendo a capacidade de explorar o mundo sem ficarem limitadas
+> a uma ferramenta com barreiras de dinheiro ou a uma megacorporação.
+
+[Conecte-se comigo no LinkedIn](https://www.linkedin.com/in/gabrielfav/)
+
+## Licença
+
+Copyright (C) 2026 Bieelogrom e colaboradores do GloboLivre.
+
+Distribuído sob a [GNU General Public License, versão 3](LICENSE) ou, a seu critério, qualquer versão posterior
+(`GPL-3.0-or-later`). O programa é oferecido sem nenhuma garantia. Ao contribuir, você concorda em licenciar sua
+contribuição nos mesmos termos.
+
+---
+
+<p align="center">
+  <sub>Projeto independente. Cada mapa importado está sujeito aos termos de uso do seu provedor.</sub>
+</p>
