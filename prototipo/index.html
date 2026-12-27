@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src * blob: data:; connect-src * blob: data:">
+  <title>GloboLivre (protótipo)</title>
+  <link rel="stylesheet" href="/cesium/Widgets/widgets.css" vite-ignore>
+  <link rel="stylesheet" href="/src/estilo.css">
+</head>
+<body>
+  <div id="globo"></div>
+  <aside id="painel">
+    <h1>GloboLivre <small>protótipo</small></h1>
+    <form id="form">
+      <label>Endereço do mapa
+        <input id="url" required spellcheck="false" placeholder="https://servidor/{z}/{x}/{y}.png">
+      </label>
+      <label>Atribuição (fonte do mapa)
+        <input id="credito" spellcheck="false" placeholder="© autor do mapa">
+      </label>
+      <button>Adicionar mapa</button>
+      <p id="aviso" role="status"></p>
+    </form>
+    <label>Transparência do último mapa <input id="alfa" type="range" min="0" max="1" step="0.05" value="1"></label>
+    <label class="linha"><input id="relevo" type="checkbox"> Relevo</label>
+    <label class="linha"><input id="marcadores" type="checkbox"> 10 mil marcadores</label>
+    <output id="fps"></output>
+  </aside>
+  <script src="/base.js" vite-ignore></script>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

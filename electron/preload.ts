@@ -1,0 +1,19 @@
+import { contextBridge, ipcRenderer } from 'electron';
+
+contextBridge.exposeInMainWorld('globolivre', {
+  recentes: () => ipcRenderer.invoke('recentes'),
+  esquecer: (caminho: string) => ipcRenderer.invoke('esquecer', caminho),
+  criar: (projeto: unknown) => ipcRenderer.invoke('criar', projeto),
+  abrir: (caminho?: string) => ipcRenderer.invoke('abrir', caminho),
+  salvar: (projeto: unknown) => ipcRenderer.invoke('salvar', projeto),
+  salvarImagem: (png: ArrayBuffer, nome: string) => ipcRenderer.invoke('salvarImagem', png, nome),
+  sair: () => ipcRenderer.invoke('sair'),
+  aoFechar: (salvarAgora: () => Promise<void>) => {
+    const f = () => salvarAgora().then(
+      () => ipcRenderer.send('fechar-resposta', true),
+      () => ipcRenderer.send('fechar-resposta', false),
+    );
+    ipcRenderer.on('fechar', f);
+    return () => { ipcRenderer.removeListener('fechar', f); };
+  },
+});

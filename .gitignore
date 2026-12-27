@@ -24,3 +24,9 @@ desktop.ini
 .vscode/
 .idea/
 .claude/
+
+# Gerados
+node_modules/
+dist/
+dist-electron/
+teste/saida/

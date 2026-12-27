@@ -1,0 +1,164 @@
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, session, shell, type IpcMainInvokeEvent } from 'electron';
+import { existsSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { EXTENSAO, lerProjeto, type Aberto } from '../src/comum/projeto';
+import { carregarProjeto, gravarProjeto, Recentes } from './arquivos';
+
+const raiz = app.getAppPath();
+const ORIGEM = 'app://local';
+const FILTROS = [{ name: 'Projeto do GloboLivre', extensions: [EXTENSAO] }];
+
+// Os servidores de mapas pedem que o programa se identifique.
+app.userAgentFallback = app.commandLine.getSwitchValue('user-agent') || `GloboLivre/${app.getVersion()}`;
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+]);
+
+let janela: BrowserWindow | null = null;
+let caminhoAtual: string | null = null;
+let recentes: Recentes;
+
+function arquivoLocal(url: string): string | null {
+  const p = decodeURIComponent(new URL(url).pathname);
+  const [base, rel] = p.startsWith('/cesium/')
+    ? [path.join(raiz, 'node_modules/cesium/Build/Cesium'), p.slice(8)]
+    : [path.join(raiz, 'dist'), p === '/' ? 'index.html' : p.slice(1)];
+  const alvo = path.resolve(base, rel);
+  return alvo.startsWith(base + path.sep) && existsSync(alvo) ? alvo : null;
+}
+
+function atender<A extends unknown[], R>(canal: string, f: (...a: A) => R | Promise<R>) {
+  ipcMain.handle(canal, (e: IpcMainInvokeEvent, ...a) => {
+    if (!e.senderFrame?.url.startsWith(`${ORIGEM}/`)) throw new Error('Origem não permitida.');
+    return f(...(a as A));
+  });
+}
+
+async function assumir(caminho: string, projeto: Aberto['projeto']): Promise<Aberto> {
+  caminhoAtual = caminho;
+  await recentes.registrar(caminho, projeto.nome);
+  janela?.setTitle(`${projeto.nome} - GloboLivre`);
+  return { caminho, projeto };
+}
+
+const nomeDeArquivo = (t: string) => t.replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').replace(/[. ]+$/, '').trim() || 'Projeto';
+
+function registrarCanais() {
+  atender('recentes', () => recentes.ver());
+  atender('esquecer', async (caminho: string) => { await recentes.esquecer(caminho); return recentes.ver(); });
+  atender('criar', async (dados: unknown) => {
+    const projeto = lerProjeto(dados);
+    const r = await dialog.showSaveDialog(janela!, {
+      title: 'Onde guardar o projeto', buttonLabel: 'Criar projeto', filters: FILTROS,
+      defaultPath: path.join(app.getPath('documents'), `${nomeDeArquivo(projeto.nome)}.${EXTENSAO}`),
+    });
+    if (r.canceled || !r.filePath) return null;
+    const caminho = r.filePath.toLowerCase().endsWith(`.${EXTENSAO}`) ? r.filePath : `${r.filePath}.${EXTENSAO}`;
+    // O sistema só pergunta sobre substituir o nome digitado, não o que ganhou a extensão aqui.
+    if (caminho !== r.filePath && existsSync(caminho)) throw new Error('Já existe um projeto com esse nome nessa pasta.');
+    return assumir(caminho, await gravarProjeto(caminho, projeto));
+  });
+  atender('abrir', async (pedido?: string) => {
+    let caminho = pedido;
+    if (caminho === undefined) {
+      const r = await dialog.showOpenDialog(janela!, { title: 'Abrir projeto', filters: FILTROS, properties: ['openFile'] });
+      if (r.canceled || !r.filePaths[0]) return null;
+      caminho = r.filePaths[0];
+    } else if (!recentes.contem(caminho)) throw new Error('Este projeto não está na lista de recentes.');
+    if (!existsSync(caminho)) throw new Error('O arquivo não foi encontrado. Ele pode ter sido movido ou apagado.');
+    return assumir(caminho, await carregarProjeto(caminho));
+  });
+  atender('salvar', async (dados: unknown) => {
+    const caminho = caminhoAtual;
+    if (!caminho) throw new Error('Nenhum projeto aberto.');
+    const p = await gravarProjeto(caminho, dados);
+    if (recentes.ver().find((r) => r.caminho === caminho)?.nome !== p.nome) {
+      await recentes.registrar(caminho, p.nome);
+      janela?.setTitle(`${p.nome} - GloboLivre`);
+    }
+  });
+  atender('salvarImagem', async (png: ArrayBuffer, nome: string) => {
+    if (!(png instanceof ArrayBuffer)) throw new Error('Imagem inválida.');
+    const r = await dialog.showSaveDialog(janela!, {
+      title: 'Salvar imagem', filters: [{ name: 'Imagem PNG', extensions: ['png'] }],
+      defaultPath: path.join(app.getPath('pictures'), `${nomeDeArquivo(String(nome))}.png`),
+    });
+    if (r.canceled || !r.filePath) return null;
+    await writeFile(r.filePath, Buffer.from(png));
+    return r.filePath;
+  });
+  atender('sair', () => { caminhoAtual = null; janela?.setTitle('GloboLivre'); });
+}
+
+/** Antes de fechar, pede à tela que grave o que falta; se não der, pergunta. */
+function cuidarDoFechamento(j: BrowserWindow) {
+  let liberado = false;
+  let pedindo = false;
+  j.on('close', (e) => {
+    if (liberado || !caminhoAtual) return;
+    e.preventDefault();
+    if (pedindo) return;
+    pedindo = true;
+    const responder = async (salvou: boolean) => {
+      clearTimeout(limite);
+      ipcMain.removeAllListeners('fechar-resposta');
+      if (!salvou) {
+        const r = await dialog.showMessageBox(j, {
+          type: 'warning', message: 'Não foi possível salvar o projeto.', detail: 'As últimas mudanças serão perdidas se você fechar agora.',
+          buttons: ['Voltar', 'Fechar sem salvar'], defaultId: 0, cancelId: 0,
+        });
+        if (r.response === 0) { pedindo = false; return; }
+      }
+      liberado = true;
+      j.close();
+    };
+    const limite = setTimeout(() => void responder(false), 5000);
+    ipcMain.once('fechar-resposta', (_e, salvou: boolean) => void responder(salvou === true));
+    j.webContents.send('fechar');
+  });
+}
+
+function criarJanela() {
+  const j = new BrowserWindow({
+    width: 1280, height: 800, minWidth: 940, minHeight: 620, show: false,
+    title: 'GloboLivre', backgroundColor: '#2B0F3A', icon: path.join(raiz, 'src/ativos/icone.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  janela = j;
+  j.on('page-title-updated', (e) => e.preventDefault());
+  j.once('ready-to-show', () => j.show());
+  j.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//.test(url)) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  j.webContents.on('will-navigate', (e) => e.preventDefault());
+  cuidarDoFechamento(j);
+  j.on('closed', () => { janela = null; });
+  void j.loadURL(`${ORIGEM}/`);
+}
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on('second-instance', () => { if (janela?.isMinimized()) janela.restore(); janela?.focus(); });
+  app.on('window-all-closed', () => app.quit());
+  void app.whenReady().then(async () => {
+    if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
+    recentes = new Recentes(path.join(app.getPath('userData'), 'recentes.json'));
+    await recentes.carregar();
+    session.defaultSession.setPermissionRequestHandler((_w, _p, responder) => responder(false));
+    // Programas de computador não devem enviar Referer ao OpenStreetMap.
+    session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ['http://*/*', 'https://*/*'] }, (d, continuar) => {
+      delete d.requestHeaders.Referer;
+      continuar({ requestHeaders: d.requestHeaders });
+    });
+    protocol.handle('app', (req) => {
+      const alvo = arquivoLocal(req.url);
+      return alvo ? net.fetch(pathToFileURL(alvo).href) : new Response('Não encontrado', { status: 404 });
+    });
+    registrarCanais();
+    criarJanela();
+  });
+}

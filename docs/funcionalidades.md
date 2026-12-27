@@ -1,6 +1,6 @@
 # GloboLivre: funcionalidades
 
-Rascunho de 2026-12-26. As prioridades são **propostas**, ainda não decisões. Nada foi implementado.
+Rascunho de 2026-12-26. As prioridades são **propostas**, ainda não decisões. O andamento está no [README](../README.md#estado-do-projeto).
 
 - **P0**: prioridade máxima, vem antes de tudo
 - **P1**: primeira versão utilizável
@@ -177,14 +177,15 @@ Um projeto guarda os mapas importados, os lugares, a posição da câmera e as c
 
 A referência são os plugins de mapas web do QGIS. Chaves de API de um mapa ficam fora da lista exportada (13.7).
 
-## Decisões em aberto
+## Decisões
 
-1. **Dados do globo.** O usuário poderá importar os mapas que quiser (seção 13). Falta decidir o que vem de fábrica.
-   Proposta: fontes abertas, como Sentinel-2, Copernicus DEM e OpenStreetMap. A imagem aberta
-   mundial tem cerca de 10 m por pixel, com pouco detalhe em cidades. Imagem histórica, prédios 3D,
-   malha fotorrealista e panoramas (1.6, 1.8, 2.10, 8.2) dependem diretamente do que as fontes abertas oferecerem.
-2. **Tecnologia.** Ainda não escolhida.
-3. **Licença.** Decidida: GPLv3 ou posterior (`GPL-3.0-or-later`).
+1. **Tecnologia:** Electron, CesiumJS, TypeScript, React e Vite. Um [protótipo](../prototipo/README.md) mediu cerca de
+   60 quadros por segundo antes da escolha.
+2. **Mapas de fábrica:** satélite Blue Marble (NASA), OpenStreetMap e OpenTopoMap. O Blue Marble serve para a visão geral
+   do planeta, sem detalhe de ruas. O mosaico Sentinel-2 da EOX ficou de fora porque é gratuito só para uso não comercial.
+3. **Relevo:** Terrain Tiles (AWS Open Data).
+4. **Projeto:** arquivo `.globolivre`, em JSON, salvo automaticamente.
+5. **Licença:** GPLv3 ou posterior (`GPL-3.0-or-later`).
 
 ## Regras do projeto
 

@@ -1,0 +1,146 @@
+// Formato do projeto, usado pela janela e pelo processo principal. Sem dependências.
+export const EXTENSAO = 'globolivre';
+export const VERSAO = 1;
+
+export type Unidades = 'metrico' | 'imperial' | 'nautico';
+export type Coordenadas = 'decimal' | 'gms' | 'gm';
+
+export interface Mapa {
+  id: string; nome: string; url: string; credito: string;
+  nivelMax: number; alfa: number; visivel: boolean;
+}
+export interface Camera { lon: number; lat: number; altura: number; direcao: number; inclinacao: number }
+export type TipoLugar = 'ponto' | 'caminho' | 'poligono';
+export type Posicao = [lon: number, lat: number];
+export interface Lugar {
+  id: string; tipo: TipoLugar; nome: string; descricao: string; cor: string; visivel: boolean; pontos: Posicao[];
+}
+export const MINIMO: Record<TipoLugar, number> = { ponto: 1, caminho: 2, poligono: 3 };
+export interface Projeto {
+  formato: 'globolivre-projeto'; versao: number; nome: string;
+  mapas: Mapa[]; // o primeiro fica por cima
+  lugares: Lugar[];
+  relevo: boolean; unidades: Unidades; coordenadas: Coordenadas; camera: Camera;
+}
+export interface Recente { caminho: string; nome: string; aberto: number; existe: boolean }
+export interface Aberto { caminho: string; projeto: Projeto }
+
+type Bruto = Record<string, unknown>;
+const objeto = (v: unknown): Bruto => {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('O arquivo não é um projeto do GloboLivre.');
+  return v as Bruto;
+};
+const texto = (v: unknown, padrao: string, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : padrao);
+const numero = (v: unknown, padrao: number, min: number, max: number) =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : padrao;
+const opcao = <T extends string>(v: unknown, lista: readonly T[], padrao: T) => (lista.includes(v as T) ? (v as T) : padrao);
+
+/** Devolve o motivo de a URL não servir como mapa, ou null se servir. */
+export function erroUrlMapa(url: string): string | null {
+  if (!/^https?:\/\/[^/{}\s]*[^/\s]+\//i.test(url)) return 'O endereço precisa começar com https:// ou http://.';
+  if (!url.includes('{z}') || !url.includes('{x}') || !(url.includes('{y}') || url.includes('{-y}')))
+    return 'O endereço precisa conter {z}, {x} e {y}.';
+  return null;
+}
+
+/** Confere e normaliza o conteúdo de um arquivo: nada do que vem de fora é usado sem passar por aqui. */
+export function lerProjeto(dados: unknown): Projeto {
+  const d = objeto(dados);
+  if (d.formato !== 'globolivre-projeto') throw new Error('O arquivo não é um projeto do GloboLivre.');
+  if (typeof d.versao !== 'number' || d.versao > VERSAO)
+    throw new Error('Este projeto foi feito em uma versão mais nova do GloboLivre.');
+  const c = objeto(d.camera ?? {});
+  const ids = new Set<string>();
+  const unico = (v: unknown, padrao: string) => {
+    let id = texto(v, padrao, 80);
+    while (ids.has(id)) id += '-';
+    ids.add(id);
+    return id;
+  };
+  const mapas = (Array.isArray(d.mapas) ? d.mapas : []).slice(0, 100).map((bruto, i): Mapa => {
+    const m = objeto(bruto);
+    const url = texto(m.url, '', 2000);
+    const erro = erroUrlMapa(url);
+    if (erro) throw new Error(`Mapa ${i + 1}: ${erro}`);
+    return {
+      id: unico(m.id, `mapa-${i}`), url, nome: texto(m.nome, 'Mapa sem nome', 120), credito: texto(m.credito, '', 300),
+      nivelMax: Math.round(numero(m.nivelMax, 19, 0, 24)), alfa: numero(m.alfa, 1, 0, 1), visivel: m.visivel !== false,
+    };
+  });
+  const lugares = (Array.isArray(d.lugares) ? d.lugares : []).map((bruto, i): Lugar => {
+    const l = objeto(bruto);
+    const tipo = opcao(l.tipo, ['ponto', 'caminho', 'poligono'], 'ponto');
+    const pontos = (Array.isArray(l.pontos) ? l.pontos : []).filter((p): p is Posicao =>
+      Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90)
+      .map(([lon, lat]): Posicao => [lon, lat]);
+    if (pontos.length < MINIMO[tipo]) throw new Error(`Lugar ${i + 1}: faltam coordenadas válidas.`);
+    return {
+      id: unico(l.id, `lugar-${i}`), tipo, pontos, nome: texto(l.nome, 'Lugar sem nome', 120), descricao: texto(l.descricao, '', 5000),
+      cor: typeof l.cor === 'string' && /^#[0-9a-f]{6}$/i.test(l.cor) ? l.cor : '#FF5230', visivel: l.visivel !== false,
+    };
+  });
+  return {
+    formato: 'globolivre-projeto', versao: VERSAO, nome: texto(d.nome, 'Projeto sem nome', 120), mapas, lugares,
+    relevo: d.relevo === true,
+    unidades: opcao(d.unidades, ['metrico', 'imperial', 'nautico'], 'metrico'),
+    coordenadas: opcao(d.coordenadas, ['decimal', 'gms', 'gm'], 'decimal'),
+    camera: {
+      lon: numero(c.lon, -52, -180, 180), lat: numero(c.lat, -15, -90, 90), altura: numero(c.altura, 12e6, 1, 1e8),
+      direcao: numero(c.direcao, 0, -360, 360), inclinacao: numero(c.inclinacao, -90, -90, 90),
+    },
+  };
+}
+
+const fixo = (n: number, casas: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
+
+export function formatarCoordenadas(lat: number, lon: number, formato: Coordenadas): string {
+  if (formato === 'decimal') return `${fixo(lat, 5)}°, ${fixo(lon, 5)}°`;
+  const parte = (v: number, pos: string, neg: string) => {
+    const letra = v < 0 ? neg : pos;
+    // Arredonda na menor unidade antes de dividir, para nunca mostrar 60 minutos ou 60 segundos.
+    if (formato === 'gms') {
+      const t = Math.round(Math.abs(v) * 36000);
+      return `${Math.floor(t / 36000)}° ${Math.floor(t / 600) % 60}' ${fixo((t % 600) / 10, 1)}" ${letra}`;
+    }
+    const t = Math.round(Math.abs(v) * 60000);
+    return `${Math.floor(t / 60000)}° ${fixo((t % 60000) / 1000, 3)}' ${letra}`;
+  };
+  return `${parte(lat, 'N', 'S')}, ${parte(lon, 'L', 'O')}`;
+}
+
+export function formatarAltura(metros: number, unidades: Unidades): string {
+  if (unidades === 'metrico') return Math.abs(metros) >= 10_000 ? `${fixo(metros / 1000, 1)} km` : `${fixo(metros, 0)} m`;
+  const pes = metros / 0.3048;
+  if (Math.abs(pes) < 30_000) return `${fixo(pes, 0)} pés`;
+  return unidades === 'imperial' ? `${fixo(metros / 1609.344, 1)} mi` : `${fixo(metros / 1852, 1)} mn`;
+}
+
+export function formatarDistancia(m: number, unidades: Unidades): string {
+  if (unidades === 'metrico') return m < 1000 ? `${fixo(m, 0)} m` : `${fixo(m / 1000, 2)} km`;
+  const [tamanho, sigla] = unidades === 'imperial' ? [1609.344, 'mi'] : [1852, 'mn'];
+  return m < tamanho ? `${fixo(m / 0.3048, 0)} pés` : `${fixo(m / tamanho, 2)} ${sigla}`;
+}
+
+export function formatarArea(m2: number, unidades: Unidades): string {
+  if (unidades === 'metrico')
+    return m2 < 10_000 ? `${fixo(m2, 0)} m²` : m2 < 1e6 ? `${fixo(m2 / 10_000, 2)} ha` : `${fixo(m2 / 1e6, 2)} km²`;
+  if (unidades === 'nautico' && m2 >= 1852 ** 2) return `${fixo(m2 / 1852 ** 2, 2)} mn²`;
+  const acres = m2 / 4046.8564224;
+  return acres < 1 ? `${fixo(m2 / 0.3048 ** 2, 0)} pés²` : acres < 640 ? `${fixo(acres, 2)} acres` : `${fixo(acres / 640, 2)} mi²`;
+}
+
+/** Entende "-23.55, -46.63", "-23,55 -46,63" e "-23,55; -46,63". Uma vírgula sozinha é decimal, não separador. */
+export function lerCoordenadas(t: string): { lat: number; lon: number } | null {
+  const s = t.trim().replace(/°/g, '');
+  const m = /^([-+]?\d+\.\d+),([-+]?\d+\.\d+)$/.exec(s) ?? /^([-+]?\d+(?:[.,]\d+)?)(?:\s*;\s*|,?\s+)([-+]?\d+(?:[.,]\d+)?)$/.exec(s);
+  if (!m) return null;
+  const lat = lerGraus(m[1], 90), lon = lerGraus(m[2], 180);
+  return lat === null || lon === null ? null : { lat, lon };
+}
+
+/** Aceita vírgula ou ponto decimal. */
+export function lerGraus(t: string, limite: number): number | null {
+  const limpo = t.trim().replace(',', '.');
+  const n = Number(limpo);
+  return limpo && Number.isFinite(n) && Math.abs(n) <= limite ? n : null;
+}

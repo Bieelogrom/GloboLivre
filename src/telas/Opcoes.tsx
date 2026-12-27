@@ -1,0 +1,28 @@
+import type { Coordenadas, Unidades } from '../comum/projeto';
+
+interface Valores { relevo: boolean; unidades: Unidades; coordenadas: Coordenadas }
+/** Campos iguais na criação e nas configurações do projeto. */
+export function Opcoes({ valores: v, mudar }: { valores: Valores; mudar(p: Partial<Valores>): void }) {
+  return (
+    <>
+      <label>Unidades
+        <select name="unidades" value={v.unidades} onChange={(e) => mudar({ unidades: e.target.value as Unidades })}>
+          <option value="metrico">Metros e quilômetros</option>
+          <option value="imperial">Pés e milhas</option>
+          <option value="nautico">Pés e milhas náuticas</option>
+        </select>
+      </label>
+      <label>Coordenadas
+        <select name="coordenadas" value={v.coordenadas} onChange={(e) => mudar({ coordenadas: e.target.value as Coordenadas })}>
+          <option value="decimal">Graus decimais</option>
+          <option value="gms">Graus, minutos e segundos</option>
+          <option value="gm">Graus e minutos decimais</option>
+        </select>
+      </label>
+      <label className="marcar">
+        <input type="checkbox" name="relevo" checked={v.relevo} onChange={(e) => mudar({ relevo: e.target.checked })} />
+        Mostrar relevo 3D
+      </label>
+    </>
+  );
+}

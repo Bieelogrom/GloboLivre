@@ -1,0 +1,269 @@
+import {
+  BoundingSphere, Cartesian2, Cartesian3, Cartographic, CesiumWidget, Color, Credit, CreditDisplay, EllipsoidTerrainProvider, Entity,
+  HeadingPitchRange, HeightReference, ImageryLayer, LabelStyle, Math as CMath, Rectangle, ScreenSpaceEventHandler, ScreenSpaceEventType,
+  UrlTemplateImageryProvider, VerticalOrigin,
+} from 'cesium';
+import type { Camera, Lugar, Mapa, Posicao } from './comum/projeto';
+import { criarRelevo } from './relevo';
+
+// Não usamos o serviço Cesium ion, então o crédito é só para o motor.
+CreditDisplay.cesiumCredit = new Credit('CesiumJS', true);
+
+export interface Ponto { lat: number; lon: number; elevacao: number | null }
+interface Avisos {
+  camera(c: Camera): void; vista(altura: number, direcao: number): void; ponteiro(p: Ponto | null): void; falhaNoMapa(id: string): void;
+  desenho(p: Posicao): void; fimDoDesenho(): void; lugar(id: string): void;
+}
+
+// Até esta distância (m), marcadores não são cortados pelo relevo; além dela, o globo esconde os do outro lado.
+const SEMPRE_A_FRENTE = 1_200_000;
+
+const alfinetes = new Map<string, HTMLCanvasElement>();
+function alfinete(cor: string) {
+  let c = alfinetes.get(cor);
+  if (!c) {
+    c = Object.assign(document.createElement('canvas'), { width: 60, height: 80 });
+    const g = c.getContext('2d')!;
+    g.lineWidth = 5; g.strokeStyle = '#2B0F3A'; g.fillStyle = cor;
+    g.beginPath(); g.arc(30, 29, 25, Math.PI * 0.85, Math.PI * 0.15); g.lineTo(30, 77); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#FFF3DC'; g.beginPath(); g.arc(30, 29, 10, 0, 7); g.fill();
+    alfinetes.set(cor, c);
+  }
+  return c;
+}
+
+/** Único lugar que conhece o CesiumJS: o resto do programa fala com esta classe. */
+export class GloboVivo {
+  private widget: CesiumWidget;
+  private entrada: ScreenSpaceEventHandler;
+  private camadas = new Map<string, { chave: string; camada: ImageryLayer }>();
+  private comRelevo = false;
+  private quadro = 0;
+  private mouse: Cartesian2 | null = null;
+  private desenhados = new Map<string, Lugar>();
+  private temporarios: Entity[] = [];
+  private desenhando = false;
+
+  constructor(alvo: HTMLElement, inicial: Camera, private avisos: Avisos) {
+    this.widget = new CesiumWidget(alvo, {
+      baseLayer: false, requestRenderMode: true, maximumRenderTimeChange: Infinity, msaaSamples: 4,
+    });
+    const { scene, camera } = this.widget;
+    scene.globe.baseColor = Color.fromCssColorString('#3b1c4c');
+    camera.setView({
+      destination: Cartesian3.fromDegrees(inicial.lon, inicial.lat, inicial.altura),
+      orientation: { heading: CMath.toRadians(inicial.direcao), pitch: CMath.toRadians(inicial.inclinacao), roll: 0 },
+    });
+    camera.percentageChanged = 0.01;
+    const vista = () => avisos.vista(camera.positionCartographic.height, CMath.toDegrees(camera.heading));
+    camera.changed.addEventListener(vista);
+    camera.moveEnd.addEventListener(() => {
+      vista();
+      avisos.camera(this.camera());
+    });
+    avisos.vista(inicial.altura, inicial.direcao);
+    this.entrada = new ScreenSpaceEventHandler(scene.canvas);
+    this.entrada.setInputAction((m: { endPosition: Cartesian2 }) => {
+      this.mouse = m.endPosition.clone();
+      this.atualizarPonteiro();
+    }, ScreenSpaceEventType.MOUSE_MOVE);
+    this.entrada.setInputAction((m: { position: Cartesian2 }) => {
+      if (this.desenhando) {
+        const p = this.ponto(m.position);
+        if (p) avisos.desenho([p.lon, p.lat]);
+        return;
+      }
+      const id = (scene.pick(m.position) as { id?: unknown } | undefined)?.id;
+      if (id instanceof Entity && this.desenhados.has(id.id)) avisos.lugar(id.id);
+    }, ScreenSpaceEventType.LEFT_CLICK);
+    this.entrada.setInputAction(() => { if (this.desenhando) avisos.fimDoDesenho(); }, ScreenSpaceEventType.LEFT_DOUBLE_CLICK);
+    // Com o mouse parado, o lugar sob ele muda quando a câmera anda ou o relevo termina de carregar.
+    camera.moveEnd.addEventListener(() => this.atualizarPonteiro());
+    scene.globe.tileLoadProgressEvent.addEventListener((faltam: number) => { if (faltam === 0) this.atualizarPonteiro(); });
+  }
+
+  camera(): Camera {
+    const c = this.widget.camera, p = c.positionCartographic;
+    return {
+      lon: CMath.toDegrees(p.longitude), lat: CMath.toDegrees(p.latitude), altura: p.height,
+      direcao: CMath.toDegrees(c.heading), inclinacao: CMath.toDegrees(c.pitch),
+    };
+  }
+
+  private atualizarPonteiro() {
+    if (!this.mouse) return;
+    cancelAnimationFrame(this.quadro);
+    this.quadro = requestAnimationFrame(() => { if (this.mouse) this.avisos.ponteiro(this.ponto(this.mouse)); });
+  }
+
+  private ponto(tela: Cartesian2): Ponto | null {
+    const { scene, camera } = this.widget;
+    const raio = camera.getPickRay(tela);
+    const lugar = raio && scene.globe.pick(raio, scene);
+    if (!lugar) return null;
+    const g = scene.globe.ellipsoid.cartesianToCartographic(lugar);
+    const h = this.comRelevo ? scene.globe.getHeight(g) : undefined;
+    return { lat: CMath.toDegrees(g.latitude), lon: CMath.toDegrees(g.longitude), elevacao: h ?? null };
+  }
+
+  /** O primeiro mapa da lista fica por cima. Mapas que não mudaram são reaproveitados. */
+  mapas(lista: Mapa[]) {
+    const camadas = this.widget.scene.imageryLayers;
+    camadas.removeAll(false);
+    const novas: typeof this.camadas = new Map();
+    for (const m of [...lista].reverse()) {
+      const chave = JSON.stringify([m.url, m.credito, m.nivelMax]);
+      let item = this.camadas.get(m.id);
+      if (item?.chave === chave) this.camadas.delete(m.id);
+      else item = { chave, camada: this.criarCamada(m) };
+      item.camada.alpha = m.alfa;
+      item.camada.show = m.visivel;
+      camadas.add(item.camada);
+      novas.set(m.id, item);
+    }
+    for (const { camada } of this.camadas.values()) camada.destroy();
+    this.camadas = novas;
+    this.widget.scene.requestRender();
+  }
+
+  private criarCamada(m: Mapa) {
+    const provedor = new UrlTemplateImageryProvider({
+      url: m.url.replaceAll('{-y}', '{reverseY}'), maximumLevel: m.nivelMax,
+      credit: m.credito ? new Credit(m.credito.replace(/&/g, '&amp;').replace(/</g, '&lt;'), true) : undefined,
+    });
+    provedor.errorEvent.addEventListener(() => this.avisos.falhaNoMapa(m.id));
+    return new ImageryLayer(provedor);
+  }
+
+  relevo(sim: boolean) {
+    if (sim === this.comRelevo) return;
+    this.comRelevo = sim;
+    this.widget.scene.terrainProvider = sim ? criarRelevo() : new EllipsoidTerrainProvider();
+    this.widget.scene.requestRender();
+  }
+
+  zoom(fator: number) {
+    const c = this.widget.camera, alt = c.positionCartographic.height;
+    if (fator < 1) c.zoomIn(alt * (1 - fator)); else c.zoomOut(alt * (fator - 1));
+    this.widget.scene.requestRender();
+  }
+
+  /** Gira e inclina em volta do que está no centro da tela. */
+  olhar(direcao: number, inclinacao: number) {
+    const { scene, camera, canvas } = this.widget;
+    const raio = camera.getPickRay(new Cartesian2(canvas.clientWidth / 2, canvas.clientHeight / 2));
+    const centro = raio && scene.globe.pick(raio, scene);
+    if (!centro) return;
+    camera.flyToBoundingSphere(new BoundingSphere(centro, 1), {
+      duration: 0.7,
+      offset: new HeadingPitchRange(CMath.toRadians(direcao), CMath.toRadians(inclinacao), Cartesian3.distance(camera.positionWC, centro)),
+    });
+    scene.requestRender();
+  }
+
+  voarPara(pontos: Posicao[]) {
+    const { scene, camera } = this.widget;
+    const esfera = BoundingSphere.fromPoints(pontos.map(([lon, lat]) =>
+      Cartesian3.fromDegrees(lon, lat, scene.globe.getHeight(Cartographic.fromDegrees(lon, lat)) ?? 0)));
+    camera.flyToBoundingSphere(esfera, {
+      duration: 1.6, offset: new HeadingPitchRange(0, CMath.toRadians(-60), Math.max(7000, esfera.radius * 3)),
+    });
+    scene.requestRender();
+  }
+
+  voarParaArea([oeste, sul, leste, norte]: [number, number, number, number]) {
+    if (oeste > leste || Math.max(leste - oeste, norte - sul) < 0.03) { this.voarPara([[(oeste + leste) / 2, (sul + norte) / 2]]); return; }
+    this.widget.camera.flyTo({ destination: Rectangle.fromDegrees(oeste, sul, leste, norte), duration: 1.6 });
+    this.widget.scene.requestRender();
+  }
+
+  /** Só recria no globo os lugares que mudaram. */
+  lugares(lista: Lugar[]) {
+    const { entities } = this.widget;
+    const novos = new Map(lista.map((l) => [l.id, l]));
+    for (const [id, l] of this.desenhados) if (novos.get(id) !== l) entities.removeById(id);
+    for (const l of lista) if (this.desenhados.get(l.id) !== l) entities.add(this.entidade(l));
+    this.desenhados = novos;
+    this.redesenharPorUmTempo();
+  }
+
+  /** Ícones e linhas ficam prontos alguns quadros depois: sem isto, só apareceriam no próximo movimento. */
+  private redesenharPorUmTempo() {
+    const fim = performance.now() + 600;
+    const passo = () => {
+      if (this.widget.isDestroyed()) return;
+      this.widget.scene.requestRender();
+      if (performance.now() < fim) requestAnimationFrame(passo);
+    };
+    passo();
+  }
+
+  private entidade(l: Lugar): Entity.ConstructorOptions {
+    const cor = Color.fromCssColorString(l.cor);
+    const posicoes = l.pontos.map(([lon, lat]) => Cartesian3.fromDegrees(lon, lat));
+    const comum = { id: l.id, show: l.visivel };
+    if (l.tipo === 'ponto') return {
+      ...comum, position: posicoes[0],
+      billboard: {
+        image: alfinete(l.cor), scale: 0.5, verticalOrigin: VerticalOrigin.BOTTOM,
+        heightReference: HeightReference.CLAMP_TO_GROUND, disableDepthTestDistance: SEMPRE_A_FRENTE,
+      },
+      label: {
+        text: l.nome, font: '600 15px "Segoe UI", sans-serif', style: LabelStyle.FILL_AND_OUTLINE, fillColor: Color.fromCssColorString('#FFF3DC'),
+        outlineColor: Color.fromCssColorString('#2B0F3A'), outlineWidth: 4, pixelOffset: new Cartesian2(0, 6), verticalOrigin: VerticalOrigin.TOP,
+        heightReference: HeightReference.CLAMP_TO_GROUND, disableDepthTestDistance: SEMPRE_A_FRENTE,
+      },
+    };
+    const linha = l.tipo === 'poligono' ? [...posicoes, posicoes[0]] : posicoes;
+    return {
+      ...comum, polyline: { positions: linha, width: 4, material: cor, clampToGround: true },
+      polygon: l.tipo === 'poligono' ? { hierarchy: posicoes, material: cor.withAlpha(0.35) } : undefined,
+    };
+  }
+
+  /** Mostra o desenho em andamento; com `null`, volta ao modo normal. */
+  rascunho(pontos: Posicao[] | null, fechado = false) {
+    const { entities, scene, canvas } = this.widget;
+    for (const e of this.temporarios) entities.remove(e);
+    this.temporarios = [];
+    this.desenhando = pontos !== null;
+    canvas.style.cursor = pontos ? 'crosshair' : '';
+    if (pontos?.length) {
+      const pos = pontos.map(([lon, lat]) => Cartesian3.fromDegrees(lon, lat, scene.globe.getHeight(Cartographic.fromDegrees(lon, lat)) ?? 0));
+      const cor = Color.fromCssColorString('#FFB915');
+      for (const position of pos) this.temporarios.push(entities.add({
+        position, point: { pixelSize: 10, color: cor, outlineColor: Color.fromCssColorString('#2B0F3A'), outlineWidth: 2, disableDepthTestDistance: SEMPRE_A_FRENTE },
+      }));
+      if (pos.length > 1) this.temporarios.push(entities.add({
+        polyline: { positions: fechado && pos.length > 2 ? [...pos, pos[0]] : pos, width: 4, material: cor, clampToGround: true },
+      }));
+    }
+    scene.requestRender();
+  }
+
+  /** Foto da vista, com as fontes dos mapas escritas: a atribuição acompanha a imagem. */
+  async imagem(creditos: string): Promise<ArrayBuffer> {
+    const { scene, canvas } = this.widget;
+    scene.requestRender(); // parado, o globo não redesenha e a foto sairia em branco
+    scene.render();
+    const saida = document.createElement('canvas');
+    saida.width = canvas.width; saida.height = canvas.height;
+    const g = saida.getContext('2d')!;
+    g.drawImage(canvas, 0, 0);
+    if (creditos) {
+      const t = Math.max(12, Math.round(canvas.height / 60));
+      g.font = `${t}px "Segoe UI", sans-serif`;
+      g.fillStyle = 'rgb(43 15 58 / .8)'; g.fillRect(0, saida.height - t * 2, saida.width, t * 2);
+      g.fillStyle = '#FFF3DC'; g.fillText(creditos, t, saida.height - t * 0.65, saida.width - t * 2);
+    }
+    const blob = await new Promise<Blob | null>((r) => saida.toBlob(r, 'image/png'));
+    if (!blob) throw new Error('Não foi possível gerar a imagem.');
+    return blob.arrayBuffer();
+  }
+
+  destruir() {
+    cancelAnimationFrame(this.quadro);
+    this.entrada.destroy();
+    this.widget.destroy();
+  }
+}

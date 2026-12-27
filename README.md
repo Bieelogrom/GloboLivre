@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="#estado-do-projeto"><img src="https://img.shields.io/badge/estado-planejamento-FFB915?style=flat-square&labelColor=2B0F3A" alt="Estado: planejamento"></a>
+  <a href="#estado-do-projeto"><img src="https://img.shields.io/badge/estado-em%20desenvolvimento-FFB915?style=flat-square&labelColor=2B0F3A" alt="Estado: em desenvolvimento"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-GPLv3%2B-FF5230?style=flat-square&labelColor=2B0F3A" alt="Licença: GPLv3 ou posterior"></a>
   <a href="#como-contribuir"><img src="https://img.shields.io/badge/contribui%C3%A7%C3%B5es-bem--vindas-FF5230?style=flat-square&labelColor=2B0F3A" alt="Contribuições bem-vindas"></a>
 </p>
@@ -34,11 +34,11 @@ de um mapa da web e ele aparece no globo, como nos plugins de mapas do QGIS. Dep
 salvar tudo em um projeto.
 
 > [!NOTE]
-> O projeto está em **planejamento**. Ainda não há programa para baixar.
+> O projeto está no **começo do desenvolvimento**. Já dá para rodar pelo código, mas ainda não há instalador.
 
 ## Primeira versão
 
-O que está planejado:
+O que terá:
 
 | | Recurso | O que você poderá fazer |
 |:---:|---|---|
@@ -61,15 +61,33 @@ Veja a [lista completa, com prioridades](docs/funcionalidades.md).
 - [x] Lista de funcionalidades
 - [x] Nome e identidade visual
 - [x] Licença
-- [ ] Escolha da tecnologia
-- [ ] Mapa e relevo padrão (proposta: Sentinel-2 e Copernicus DEM, com OpenStreetMap no catálogo)
-- [ ] Janela do programa e tela inicial de projetos
-- [ ] Globo com importação de mapas por URL
+- [x] Tecnologia: Electron, CesiumJS, TypeScript e React
+- [x] Mapas de fábrica: satélite da NASA, OpenStreetMap e OpenTopoMap
+- [x] Janela do programa e tela inicial de projetos
+- [x] Globo com relevo e importação de mapas por URL
+- [x] Marcadores, caminhos e polígonos
+- [x] Busca, medição e salvar imagem
+- [ ] Pastas de lugares
+- [ ] KML e KMZ
+- [ ] Interface em inglês
+- [ ] Instalador
+
+## Rodar pelo código
+
+Você precisa do [Node.js](https://nodejs.org) 22.18 ou mais novo.
+
+```sh
+npm install
+npm start
+```
+
+No Windows, também dá para abrir com dois cliques em `GloboLivre.cmd`, que instala o que faltar.
+
+Para testar: `npm test` (regras do projeto) e `npm run test:tela` (abre o programa e usa as telas).
 
 ## Como contribuir
 
-Por enquanto, a melhor ajuda é abrir uma issue sobre a [lista de funcionalidades](docs/funcionalidades.md) ou sobre as
-decisões em aberto.
+Abra uma issue para relatar um problema ou sugerir algo da [lista de funcionalidades](docs/funcionalidades.md).
 
 > [!IMPORTANT]
 > Não envie código descompilado, shaders, ícones, texturas, textos ou outros arquivos de programas de terceiros. O
@@ -97,7 +115,7 @@ Acesso.
 
 ## Licença
 
-Copyright (C) 2026 Bieelogrom e colaboradores do GloboLivre.
+Copyright (C) 2026 Gabriel Ferreira Amorim e colaboradores do GloboLivre.
 
 Distribuído sob a [GNU General Public License, versão 3](LICENSE) ou, a seu critério, qualquer versão posterior
 (`GPL-3.0-or-later`). O programa é oferecido sem nenhuma garantia. Ao contribuir, você concorda em licenciar sua
