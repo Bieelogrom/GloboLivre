@@ -1,5 +1,5 @@
-import { useMemo, useState, type DragEvent } from 'react';
-import { descendentes, type Lugar, type Pasta, type Posicao } from '../comum/projeto';
+import { memo, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { descendentes, formatarContagem, type Lugar, type Pasta, type Posicao } from '../comum/projeto';
 import { Icone } from './Icone';
 
 const MAX_LINHAS = 300;
@@ -15,8 +15,32 @@ export interface AcoesArvore {
   editarPasta?(p: Pasta): void; mover?(id: string, destino: string | null): void;
 }
 
-export function Arvore({ pastas, lugares, acoes }: { pastas: Pasta[]; lugares: Lugar[]; acoes: AcoesArvore }) {
-  const [trocadas, setTrocadas] = useState<ReadonlySet<string>>(new Set());
+/** "Abrir todas" ou "fechar todas". Cada pedido é um objeto novo, para valer mesmo se repetido. */
+export interface ComandoPastas { abrir: boolean }
+
+interface Props { pastas: Pasta[]; lugares: Lugar[]; acoes: AcoesArvore; comando?: ComandoPastas | null }
+
+/**
+ * A tela em volta se redesenha a cada movimento do mouse sobre o globo, e a lista pode ter milhares de linhas:
+ * ela só é refeita quando muda o que aparece. `acoes` chega com funções novas a cada desenho, então a lista
+ * recebe intermediárias fixas, que sempre chamam as mais recentes.
+ */
+export function Arvore({ acoes, ...dados }: Props) {
+  const atuais = useRef(acoes);
+  useLayoutEffect(() => { atuais.current = acoes; });
+  // Quais ações existem decide o que é desenhado (só leitura ou não).
+  const nomes = Object.entries(acoes).filter(([, f]) => f).map(([n]) => n).join();
+  const fixas = useMemo(() => Object.fromEntries(nomes.split(',').map((n) => [n, (...args: unknown[]) =>
+    (atuais.current[n as keyof AcoesArvore] as (...a: unknown[]) => void)(...args)])) as unknown as AcoesArvore, [nomes]);
+  // O separador dos números é global; uma amostra faz a lista ser refeita quando ele muda.
+  return <Lista {...dados} acoes={fixas} amostra={formatarContagem(1000)} />;
+}
+
+const Lista = memo(function Lista({ pastas, lugares, acoes, comando = null }: Props & { amostra: string }) {
+  // `trocadas` são as pastas que a pessoa abriu ou fechou depois do último pedido geral.
+  const [estado, setEstado] = useState<{ comando: ComandoPastas | null; trocadas: ReadonlySet<string> }>(() => ({ comando, trocadas: new Set() }));
+  if (estado.comando !== comando) setEstado({ comando, trocadas: new Set() });
+  const { trocadas } = estado;
   const [alvo, setAlvo] = useState<string | null | undefined>(undefined);
   const porPai = useMemo(() => {
     const m = new Map<string | null, { pastas: Pasta[]; lugares: Lugar[] }>();
@@ -41,12 +65,12 @@ export function Arvore({ pastas, lugares, acoes }: { pastas: Pasta[]; lugares: L
         {g.pastas.map((p) => {
           const filhos = porPai.get(p.id);
           const total = (filhos?.pastas.length ?? 0) + (filhos?.lugares.length ?? 0);
-          const aberta = total <= 40 !== trocadas.has(p.id);
+          const aberta = (comando ? comando.abrir : total <= 40) !== trocadas.has(p.id);
           return (
             <li key={p.id} {...pega(p.id)} {...solta(p.id)} className={alvo === p.id ? 'alvo' : ''}>
               <div className="linha">
                 <button className="seta" aria-expanded={aberta} aria-label={`${aberta ? 'Fechar' : 'Abrir'} pasta ${p.nome}`}
-                  onClick={() => setTrocadas((s) => { const n = new Set(s); if (!n.delete(p.id)) n.add(p.id); return n; })}>{aberta ? '▾' : '▸'}</button>
+                  onClick={() => setEstado((s) => { const n = new Set(s.trocadas); if (!n.delete(p.id)) n.add(p.id); return { ...s, trocadas: n }; })}>{aberta ? '▾' : '▸'}</button>
                 {acoes.mostrarPasta && <input type="checkbox" checked={p.visivel} aria-label={`Mostrar pasta ${p.nome}`} onChange={(e) => acoes.mostrarPasta!(p, e.target.checked)} />}
                 <button className="ir" title="Ver tudo que está na pasta" onClick={() => {
                   const ids = descendentes(pastas, p.id);
@@ -69,9 +93,9 @@ export function Arvore({ pastas, lugares, acoes }: { pastas: Pasta[]; lugares: L
             </div>
           </li>
         ))}
-        {g.lugares.length > MAX_LINHAS && <li className="vazio">e mais {(g.lugares.length - MAX_LINHAS).toLocaleString('pt-BR')} no globo</li>}
+        {g.lugares.length > MAX_LINHAS && <li className="vazio">e mais {formatarContagem(g.lugares.length - MAX_LINHAS)} no globo</li>}
       </ul>
     );
   };
   return <div {...solta(null)} className={alvo === null ? 'alvo' : ''}>{nivel(null)}</div>;
-}
+});

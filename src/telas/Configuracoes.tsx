@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, mensagem } from '../api';
-import type { Atualizacao, Config, Tema } from '../comum/config';
-import { CamposFormato } from './Opcoes';
+import type { Atualizacao, Config, Fonte, Tema } from '../comum/config';
+import { Atalhos } from './Atalhos';
+import { coordenadasParaCopiar } from '../comum/projeto';
+import { CamposFormato, FORMATOS_COPIA } from './Opcoes';
 
 const TEMAS: [Tema, string][] = [['sistema', 'Igual ao sistema'], ['claro', 'Claro'], ['escuro', 'Escuro']];
+
+const FONTES: [Fonte, string][] = [['pequena', 'Pequena'], ['normal', 'Normal'], ['grande', 'Grande'], ['muito-grande', 'Muito grande']];
 
 /** Configurações do programa, válidas para todos os projetos. */
 export function Configuracoes({ config, mudar, aoFechar }: { config: Config; mudar(p: Partial<Config>): void; aoFechar(): void }) {
@@ -19,6 +23,38 @@ export function Configuracoes({ config, mudar, aoFechar }: { config: Config; mud
             <label key={v}><input type="radio" name="tema" value={v} checked={config.tema === v} onChange={() => mudar({ tema: v })} />{nome}</label>
           ))}
         </div>
+        <label className="fonte">Tamanho da fonte
+          <select name="fonte" value={config.fonte} onChange={(e) => mudar({ fonte: e.target.value as Fonte })}>
+            {FONTES.map(([v, nome]) => <option key={v} value={v}>{nome}</option>)}
+          </select>
+        </label>
+      </fieldset>
+      <fieldset>
+        <legend>Formatos</legend>
+        <fieldset className="modos">
+          <legend>Coordenadas ao copiar</legend>
+          {FORMATOS_COPIA.map(([v, nome]) => (
+            <label key={v}><input type="radio" name="copiarCoordenadas" value={v} checked={config.copiarCoordenadas === v} onChange={() => mudar({ copiarCoordenadas: v })} />
+              <span>{nome}<small>{v === 'projeto' ? 'Segue o formato de coordenadas do projeto aberto.' : `Exemplo: ${coordenadasParaCopiar(-23.55052, -46.633309, v, 'decimal')}`}</small></span></label>
+          ))}
+        </fieldset>
+        <label className="fonte">Separador decimal na tela
+          <select name="separador" value={config.separador} onChange={(e) => mudar({ separador: e.target.value as Config['separador'] })}>
+            <option value="virgula">Vírgula (12,5)</option>
+            <option value="ponto">Ponto (12.5)</option>
+          </select>
+        </label>
+        <fieldset className="modos endereco-copia">
+          <legend>Endereço ao copiar</legend>
+          {([['curto', 'Curto', 'Praça da Sé, Sé, São Paulo - SP, 01001-000'], ['completo', 'Completo', 'Praça da Sé, Sé, São Paulo, Região Metropolitana de São Paulo, São Paulo, Região Sudeste, 01001-000, Brasil']] as const).map(([v, nome, exemplo]) => (
+            <label key={v}><input type="radio" name="copiarEndereco" value={v} checked={config.copiarEndereco === v} onChange={() => mudar({ copiarEndereco: v })} />
+              <span>{nome}<small>Exemplo: {exemplo}</small></span></label>
+          ))}
+        </fieldset>
+      </fieldset>
+      <fieldset>
+        <legend>Atalhos de teclado</legend>
+        <Atalhos atalhos={config.atalhos} mudar={(atalhos) => mudar({ atalhos })} />
       </fieldset>
       <fieldset>
         <legend>Novos projetos</legend>

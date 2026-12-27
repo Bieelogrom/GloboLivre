@@ -192,7 +192,13 @@ export function lerProjeto(dados: unknown): Projeto {
 /** Tamanho no chão de um pixel de um mapa da web, no nível e na latitude dados. */
 export const metrosPorPixel = (nivel: number, lat: number) => (156543.034 * Math.cos((lat * Math.PI) / 180)) / 2 ** nivel;
 
-const fixo = (n: number, casas: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
+export type Separador = 'virgula' | 'ponto';
+// Uma escolha do programa inteiro: coordenadas, altura, distância e área na tela passam por `fixo`.
+let localNumeros = 'pt-BR';
+export const definirSeparador = (s: Separador) => { localNumeros = s === 'ponto' ? 'en-US' : 'pt-BR'; };
+const fixo = (n: number, casas: number) => n.toLocaleString(localNumeros, { minimumFractionDigits: casas, maximumFractionDigits: casas });
+/** Contagens ("e mais 1.234") com o mesmo separador escolhido para os números. */
+export const formatarContagem = (n: number) => fixo(n, 0);
 
 export function formatarCoordenadas(lat: number, lon: number, formato: Coordenadas): string {
   if (formato === 'decimal') return `${fixo(lat, 5)}°, ${fixo(lon, 5)}°`;
@@ -207,6 +213,15 @@ export function formatarCoordenadas(lat: number, lon: number, formato: Coordenad
     return `${Math.floor(t / 60000)}° ${fixo((t % 60000) / 1000, 3)}' ${letra}`;
   };
   return `${parte(lat, 'N', 'S')}, ${parte(lon, 'L', 'O')}`;
+}
+
+export type CopiaCoordenadas = 'ponto' | 'virgula' | 'gms' | 'gm' | 'projeto';
+/** Texto que vai para a área de transferência. Todos os formatos são entendidos por `lerCoordenadas`. */
+export function coordenadasParaCopiar(lat: number, lon: number, formato: CopiaCoordenadas, noProjeto: Coordenadas): string {
+  if (formato === 'gms' || formato === 'gm') return formatarCoordenadas(lat, lon, formato);
+  if (formato === 'projeto') return formatarCoordenadas(lat, lon, noProjeto);
+  const n = (v: number) => v.toFixed(6).replace(/^-(?=0\.0+$)/, '');
+  return formato === 'ponto' ? `${n(lat)}, ${n(lon)}` : `${n(lat)} ${n(lon)}`.replaceAll('.', ',');
 }
 
 export function formatarAltura(metros: number, unidades: Unidades): string {
@@ -230,8 +245,26 @@ export function formatarArea(m2: number, unidades: Unidades): string {
   return acres < 1 ? `${fixo(m2 / 0.3048 ** 2, 0)} pés²` : acres < 640 ? `${fixo(acres, 2)} acres` : `${fixo(acres / 640, 2)} mi²`;
 }
 
-/** Entende "-23.55, -46.63", "-23,55 -46,63" e "-23,55; -46,63". Uma vírgula sozinha é decimal, não separador. */
+// Um lado em graus e minutos (e segundos), seguido do hemisfério: 23° 33' 0,0" S.
+// Editores de texto trocam as aspas retas por curvas; segundos também vêm como dois apóstrofos.
+const MINUTO = "['′’‘]";
+const SEGUNDO = `(?:["″”“]|${MINUTO}{2})`;
+const LADO = String.raw`(\d+)\s*°\s*(\d+(?:[.,]\d+)?)\s*${MINUTO}\s*(?:(\d+(?:[.,]\d+)?)\s*${SEGUNDO}\s*)?`;
+const COM_HEMISFERIO = new RegExp(`^${LADO}([NS])(?:\\s*[,;]\\s*|\\s+)${LADO}([LOEW])$`, 'i');
+function lerLado(graus: string, min: string, seg = '0', hemisferio: string, limite: number): number | null {
+  const [m, s] = [min, seg].map((v) => Number(v.replace(',', '.')));
+  const v = Number(graus) + m / 60 + s / 3600;
+  if (m >= 60 || s >= 60 || v > limite) return null;
+  return /[SOW]/i.test(hemisferio) ? -v : v;
+}
+
+/** Entende "-23.55, -46.63", "-23,55 -46,63", "-23,55; -46,63" e graus com minutos e N, S, L, O. Uma vírgula sozinha é decimal, não separador. */
 export function lerCoordenadas(t: string): { lat: number; lon: number } | null {
+  const g = COM_HEMISFERIO.exec(t.trim());
+  if (g) {
+    const lat = lerLado(g[1], g[2], g[3], g[4], 90), lon = lerLado(g[5], g[6], g[7], g[8], 180);
+    return lat === null || lon === null ? null : { lat, lon };
+  }
   const s = t.trim().replace(/°/g, '');
   const m = /^([-+]?\d+\.\d+),([-+]?\d+\.\d+)$/.exec(s) ?? /^([-+]?\d+(?:[.,]\d+)?)(?:\s*;\s*|,?\s+)([-+]?\d+(?:[.,]\d+)?)$/.exec(s);
   if (!m) return null;

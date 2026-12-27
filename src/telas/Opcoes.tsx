@@ -1,4 +1,9 @@
-import type { Coordenadas, Unidades } from '../comum/projeto';
+import type { Coordenadas, CopiaCoordenadas, Unidades } from '../comum/projeto';
+
+export const FORMATOS_COPIA: [CopiaCoordenadas, string][] = [
+  ['ponto', 'Graus decimais com ponto'], ['virgula', 'Graus decimais com vírgula'],
+  ['gms', 'Graus, minutos e segundos'], ['gm', 'Graus e minutos decimais'], ['projeto', 'Como na barra de baixo'],
+];
 
 interface Formato { unidades: Unidades; coordenadas: Coordenadas }
 export function CamposFormato({ valores: v, mudar }: { valores: Formato; mudar(p: Partial<Formato>): void }) {

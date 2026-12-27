@@ -15,7 +15,16 @@ export interface Ponto { lat: number; lon: number; elevacao: number | null }
 interface Avisos {
   camera(c: Camera): void; vista(altura: number, direcao: number, lat: number): void; ponteiro(p: Ponto | null): void; falhaNoMapa(id: string): void;
   desenho(p: Posicao): void; fimDoDesenho(): void; lugar(id: string): void;
+  menu(m: PedidoDeMenu | null): void;
 }
+/** Clique com o botão direito: posição na janela, ponto do globo e o lugar que está sob o ponteiro. */
+export interface PedidoDeMenu { x: number; y: number; lat: number; lon: number; lugar: string | null; antes: Element | null }
+
+/** Verdadeiro se entre os dois só mudou estar marcado: o desenho no globo pode ser reaproveitado. */
+const mesmoDesenho = (a: Lugar, b: Lugar) => {
+  const chaves = Object.keys(a) as (keyof Lugar)[];
+  return chaves.length === Object.keys(b).length && chaves.every((k) => k === 'visivel' || a[k] === b[k]);
+};
 
 // Até esta distância (m), marcadores não são cortados pelo relevo; além dela, o globo esconde os do outro lado.
 const SEMPRE_A_FRENTE = 1_200_000;
@@ -54,6 +63,12 @@ export class GloboVivo {
   private voo = 0;
   private temporarios: Entity[] = [];
   private desenhando = false;
+  private escala = 1;
+  private botaoDireito: { x: number; y: number; arrastou: boolean; antes: Element | null } | null = null;
+  private vigia: (() => void) | null = null;
+  private aMostrar: string[] = [];
+  private quadroMostrar = 0;
+  private desligar: () => void = () => {};
 
   constructor(alvo: HTMLElement, inicial: Camera, private avisos: Avisos) {
     this.widget = new CesiumWidget(alvo, {
@@ -91,6 +106,86 @@ export class GloboVivo {
     // Com o mouse parado, o lugar sob ele muda quando a câmera anda ou o relevo termina de carregar.
     camera.moveEnd.addEventListener(() => { this.atualizarPonteiro(); this.nomearVisiveis(); });
     scene.globe.tileLoadProgressEvent.addEventListener((faltam: number) => { if (faltam === 0) this.atualizarPonteiro(); });
+    this.ouvirBotaoDireito(scene.canvas);
+  }
+
+  /** Arrastar com o botão direito é o zoom do Cesium; só o clique parado abre o menu. */
+  private ouvirBotaoDireito(canvas: HTMLCanvasElement) {
+    const aperta = (e: PointerEvent) => {
+      if (e.button === 2) this.botaoDireito = { x: e.clientX, y: e.clientY, arrastou: false, antes: document.activeElement };
+      else this.botaoDireito = null;
+    };
+    const move = (e: PointerEvent) => {
+      const b = this.botaoDireito;
+      if (b && Math.hypot(e.clientX - b.x, e.clientY - b.y) > 4) b.arrastou = true;
+    };
+    const solta = (e: PointerEvent) => {
+      const b = this.botaoDireito;
+      if (e.button !== 2 || !b) return;
+      this.botaoDireito = null;
+      if (b.arrastou || this.desenhando || e.target !== canvas) return;
+      this.pedirMenu(e, b.antes);
+    };
+    const semMenuDoNavegador = (e: Event) => e.preventDefault();
+    canvas.addEventListener('pointerdown', aperta);
+    canvas.addEventListener('contextmenu', semMenuDoNavegador);
+    addEventListener('pointermove', move, true);
+    addEventListener('pointerup', solta, true);
+    this.desligar = () => {
+      canvas.removeEventListener('pointerdown', aperta);
+      canvas.removeEventListener('contextmenu', semMenuDoNavegador);
+      removeEventListener('pointermove', move, true);
+      removeEventListener('pointerup', solta, true);
+    };
+  }
+
+  private pedirMenu(e: PointerEvent, antes: Element | null) {
+    const tela = new Cartesian2(e.offsetX, e.offsetY);
+    const id = (this.widget.scene.pick(tela) as { id?: unknown } | undefined)?.id;
+    const lugar = id instanceof Entity ? this.desenhados.get(id.id) : undefined;
+    // Num marcador vale o ponto dele, não o chão que aparece atrás do alfinete.
+    const chao = lugar?.tipo === 'ponto' ? { lon: lugar.pontos[0][0], lat: lugar.pontos[0][1] } : this.ponto(tela);
+    const ponto = chao ?? (lugar && { lon: lugar.pontos[0][0], lat: lugar.pontos[0][1] });
+    if (!ponto) { this.avisos.menu(null); return; } // céu
+    this.avisos.menu({ x: e.clientX, y: e.clientY, lat: ponto.lat, lon: ponto.lon, lugar: lugar?.id ?? null, antes });
+  }
+
+  /** Chama `f` uma vez quando a câmera sair de onde está agora. Devolve como parar de vigiar. */
+  aoMoverCamera(f: () => void): () => void {
+    this.vigia?.();
+    const { scene, camera } = this.widget;
+    const posicao = camera.positionWC.clone(), direcao = camera.directionWC.clone();
+    const folga = Math.max(1, camera.positionCartographic.height * 0.02);
+    const parar = scene.preRender.addEventListener(() => {
+      if (Cartesian3.distance(posicao, camera.positionWC) < folga && Cartesian3.distance(direcao, camera.directionWC) < 0.02) return;
+      this.vigia?.();
+      f();
+    });
+    this.vigia = () => { parar(); this.vigia = null; };
+    return () => this.vigia?.();
+  }
+
+  /** Põe o ponto no centro da tela, sem mudar a distância, a direção e a inclinação. */
+  centralizar(lat: number, lon: number) {
+    const { scene, camera, canvas } = this.widget;
+    const g = Cartographic.fromDegrees(lon, lat);
+    const alvo = Cartesian3.fromRadians(g.longitude, g.latitude, this.comRelevo ? scene.globe.getHeight(g) ?? 0 : 0);
+    const raio = camera.getPickRay(new Cartesian2(canvas.clientWidth / 2, canvas.clientHeight / 2));
+    const centro = raio && scene.globe.pick(raio, scene);
+    this.voo++;
+    camera.flyToBoundingSphere(new BoundingSphere(alvo, 1), {
+      duration: 0.8,
+      offset: new HeadingPitchRange(camera.heading, camera.pitch, centro ? Cartesian3.distance(camera.positionWC, centro) : camera.positionCartographic.height),
+    });
+    scene.requestRender();
+  }
+
+  /** Os nomes dos lugares no globo acompanham o tamanho da fonte escolhido. */
+  fonte(escala: number) {
+    if (escala === this.escala) return;
+    this.escala = escala;
+    for (const id of this.comNome) this.nomear(this.desenhados.get(id)!, true);
+    this.redesenharPorUmTempo();
   }
 
   camera(): Camera {
@@ -110,7 +205,8 @@ export class GloboVivo {
   private ponto(tela: Cartesian2): Ponto | null {
     const { scene, camera } = this.widget;
     const raio = camera.getPickRay(tela);
-    const lugar = raio && scene.globe.pick(raio, scene);
+    // Enquanto o relevo é trocado, o chão ainda não existe por um instante: vale o globo liso.
+    const lugar = (raio && scene.globe.pick(raio, scene)) ?? camera.pickEllipsoid(tela, scene.globe.ellipsoid);
     if (!lugar) return null;
     const g = scene.globe.ellipsoid.cartesianToCartographic(lugar);
     const h = this.comRelevo ? scene.globe.getHeight(g) : undefined;
@@ -229,14 +325,38 @@ export class GloboVivo {
     // Com prédios, o chão precisa esconder o que fica embaixo dele; sem eles, nada muda no desenho.
     this.widget.scene.globe.depthTestAgainstTerrain = lista.some((l) => l.altura !== undefined);
     entities.suspendEvents();
-    for (const [id, l] of this.desenhados) if (novos.get(id) !== l) { entities.removeById(id); this.desenhados.delete(id); this.comNome.delete(id); }
+    for (const [id, l] of this.desenhados) {
+      const novo = novos.get(id);
+      if (novo === l) continue;
+      // Marcar ou desmarcar não recria o desenho: com milhares de lugares, isso travaria a tela.
+      if (novo && mesmoDesenho(l, novo)) { this.desenhados.set(id, novo); continue; }
+      entities.removeById(id); this.desenhados.delete(id); this.comNome.delete(id);
+    }
     this.ocultos = ocultos;
     const muitos = lista.length > MUITOS;
     if (muitos !== this.muitos) { this.muitos = muitos; for (const l of this.desenhados.values()) this.nomear(l, !muitos); }
-    for (const l of this.desenhados.values()) entities.getById(l.id)!.show = l.visivel && !ocultos.has(l.id);
+    this.aMostrar = [];
+    for (const l of this.desenhados.values()) {
+      const e = entities.getById(l.id)!;
+      if (!l.visivel || ocultos.has(l.id)) e.show = false; else if (!e.show) this.aMostrar.push(l.id);
+    }
     this.fila = lista.filter((l) => !this.desenhados.has(l.id));
     entities.resumeEvents();
     this.desenharFila(MUITOS);
+    this.mostrarFila(MUITOS);
+  }
+
+  /** Voltar a mostrar custa o mesmo que desenhar: com muitos lugares, também é aos poucos. */
+  private mostrarFila(quantos: number) {
+    cancelAnimationFrame(this.quadroMostrar);
+    if (this.widget.isDestroyed() || !this.aMostrar.length) return;
+    const { entities } = this.widget;
+    entities.suspendEvents();
+    for (const id of this.aMostrar.splice(0, quantos)) { const e = entities.getById(id); if (e) e.show = true; }
+    entities.resumeEvents();
+    this.redesenharPorUmTempo();
+    if (this.aMostrar.length) this.quadroMostrar = requestAnimationFrame(() => this.mostrarFila(100));
+    else this.nomearVisiveis();
   }
 
   /** Muitos lugares entram aos poucos: achar a altura do chão de todos no mesmo quadro travaria a tela. */
@@ -276,7 +396,7 @@ export class GloboVivo {
     if (!e || l.tipo !== 'ponto') return;
     if (sim) this.comNome.add(l.id); else this.comNome.delete(l.id);
     e.label = sim ? new LabelGraphics({
-      text: l.nome, font: '600 15px "Segoe UI", sans-serif', style: LabelStyle.FILL_AND_OUTLINE, fillColor: Color.fromCssColorString('#FFF3DC'),
+      text: l.nome, font: `600 ${Math.round(15 * this.escala)}px "Segoe UI", sans-serif`, style: LabelStyle.FILL_AND_OUTLINE, fillColor: Color.fromCssColorString('#FFF3DC'),
       outlineColor: Color.fromCssColorString('#2B0F3A'), outlineWidth: 4, pixelOffset: new Cartesian2(0, 6), verticalOrigin: VerticalOrigin.TOP,
       heightReference: HeightReference.CLAMP_TO_GROUND, disableDepthTestDistance: SEMPRE_A_FRENTE,
     }) : undefined;
@@ -364,6 +484,9 @@ export class GloboVivo {
   }
 
   destruir() {
+    this.desligar();
+    cancelAnimationFrame(this.quadroMostrar);
+    this.vigia?.();
     cancelAnimationFrame(this.quadro);
     this.entrada.destroy();
     this.widget.destroy();

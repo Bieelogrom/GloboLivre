@@ -43,7 +43,7 @@ async function conectar(porta, tipo) {
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description);
     return r.result?.value;
   };
-  await c('Runtime.enable'); if (tipo === 'page') await c('Log.enable');
+  await c('Runtime.enable'); if (tipo === 'page') { await c('Log.enable'); await c('Emulation.setFocusEmulationEnabled', { enabled: true }); } // outra janela na frente não atrapalha o teste
   return { c, js, erros, fechar: () => ws.close() };
 }
 export async function abrirPrograma() {

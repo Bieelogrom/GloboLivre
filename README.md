@@ -75,9 +75,11 @@ Para ver fotos de satélite, siga o guia de [mapas para importar](docs/mapas.md)
 - [x] Busca, medição e salvar imagem
 - [x] Pastas de lugares
 - [x] KML, KMZ e GeoJSON, do computador ou por endereço HTTP; exportar em KML e KMZ
-- [x] Shapefile, GeoPackage e MapInfo (MIF/MID), com conversão de coordenadas e prédios erguidos pela altura
+- [ ] Shapefile, GeoPackage e MapInfo (MIF/MID), com conversão de coordenadas e prédios erguidos pela altura (em teste)
 - [ ] Outros formatos profissionais: GeoTIFF, 3D Tiles, GLB, OBJ e USD
 - [ ] Interface em inglês
+- [ ] Menu do botão direito no globo, tamanho da fonte, atalhos configuráveis, marcar e desmarcar lugares, abrir e fechar pastas, e formatos de coordenadas e endereços (em andamento)
+- [ ] Documentação dentro do programa, pelo menu Ajuda, e bloco Novidades na tela inicial (em andamento)
 - [ ] Instalador
 
 ## Rodar pelo código

@@ -1,5 +1,6 @@
 // Defeitos corrigidos na leitura, no projeto e na gravação: cada um com o seu caso.
 import assert from 'node:assert/strict';
+import { closeSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -182,4 +183,17 @@ test('trechos quase antípodas ganham um ponto no meio', () => {
   }
   assert.deepEqual(semAntipodas([[0, 0], [90, 0]]), [[0, 0], [90, 0]]);
   assert.equal(semAntipodas([[0, 0], [90, 0], [180, 0]], true).length, 4); // o fechamento também conta
+});
+
+test('salva mesmo que outro programa esteja lendo o arquivo naquele instante', async () => {
+  const pasta = mkdtempSync(path.join(tmpdir(), 'globolivre-uso-'));
+  try {
+    const alvo = path.join(pasta, 'a.globolivre');
+    await gravar(alvo, { v: 1 });
+    const aberto = openSync(alvo, 'r'); // antivírus, cópia de segurança, sincronização de nuvem
+    setTimeout(() => closeSync(aberto), 300);
+    await gravar(alvo, { v: 2 });
+    assert.deepEqual(JSON.parse(readFileSync(alvo, 'utf8')), { v: 2 });
+    assert.deepEqual(readdirSync(pasta), ['a.globolivre']);
+  } finally { rmSync(pasta, { recursive: true, force: true }); }
 });

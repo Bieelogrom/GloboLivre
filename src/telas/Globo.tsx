@@ -1,23 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { api, mensagem } from '../api';
 import { CATALOGO, creditoDe, novoMapa, semMaisDetalhe } from '../comum/catalogo';
-import { buscar, type Resultado } from '../busca';
+import { buscar, enderecoDe, type Resultado } from '../busca';
+import { atalhoDe, type IdAtalho } from '../comum/atalhos';
+import { ESCALAS, type Config } from '../comum/config';
+import { copiar } from '../comum/copiar';
 import { medir } from '../comum/medidas';
 import {
-  descendentes, MAX_LIGACOES, erroUrlMapa, escondidos, formatarAltura, formatarArea, formatarCoordenadas, formatarDistancia, MINIMO,
-  type Ligacao, type Lugar, type Mapa, type Pasta, type Posicao, type Projeto, type TipoLugar,
+  coordenadasParaCopiar, descendentes, MAX_LIGACOES, erroUrlMapa, escondidos, formatarAltura, formatarArea, formatarCoordenadas, formatarDistancia, MINIMO,
+  type CopiaCoordenadas, type Ligacao, type Lugar, type Mapa, type Pasta, type Posicao, type Projeto, type TipoLugar,
 } from '../comum/projeto';
 import { escreverKml, paraBytes, paraKmz, type Conteudo } from '../comum/dados';
 import { enderecosLocais, semSegredo, temSegredo } from '../comum/enderecos';
-import { GloboVivo, type Ponto } from '../globo';
+import { GloboVivo, type PedidoDeMenu, type Ponto } from '../globo';
 import { importarArquivo, importarUrl, SistemaDesconhecido } from '../importar';
 import { useLigacoes } from '../ligacoes';
-import { Arvore } from './Arvore';
+import { Arvore, type ComandoPastas } from './Arvore';
 import { ExportarComSegredo, NotaSegredo } from './Avisos';
 import { AdicionarDados, EditarLigacao, EditarPasta, EscolherSistema } from './Dados';
 import { Icone } from './Icone';
 import { Menu, type GrupoMenu } from './Menu';
-import { Opcoes } from './Opcoes';
+import { MenuGlobo, type ItemGlobo } from './MenuGlobo';
+import { FORMATOS_COPIA, Opcoes } from './Opcoes';
+import { useAtalhos } from './useAtalhos';
 
 type Estado = 'salvo' | 'salvando' | 'erro';
 
@@ -55,7 +60,9 @@ function useSalvamento(projeto: React.RefObject<Projeto>, caminho: string) {
   return { estado, erro, agora, agendar };
 }
 
-const plural = (n: number) => (n === 1 ? '1 lugar' : `${n.toLocaleString('pt-BR')} lugares`);
+// Acompanha o separador decimal escolhido; é atualizado a cada desenho da tela.
+let localNumeros = 'pt-BR';
+const plural = (n: number) => (n === 1 ? '1 lugar' : `${n.toLocaleString(localNumeros)} lugares`);
 type Ferramenta = TipoLugar | 'medir';
 const FERRAMENTAS: { tipo: Ferramenta; nome: string; dica: string }[] = [
   { tipo: 'ponto', nome: 'Marcador', dica: 'Clique no lugar que quer marcar.' },
@@ -64,7 +71,8 @@ const FERRAMENTAS: { tipo: Ferramenta; nome: string; dica: string }[] = [
   { tipo: 'medir', nome: 'Medir', dica: 'Clique em dois ou mais pontos.' },
 ];
 
-export default function Globo({ inicial, caminho, bloqueados = [], aoSair, aoConfigurar }: { inicial: Projeto; caminho: string; bloqueados?: string[]; aoSair(): void; aoConfigurar(): void }) {
+export default function Globo({ config, inicial, caminho, bloqueados = [], aoSair, aoConfigurar }: { config: Config; inicial: Projeto; caminho: string; bloqueados?: string[]; aoSair(): void; aoConfigurar(): void }) {
+  localNumeros = config.separador === 'ponto' ? 'en-US' : 'pt-BR';
   const [projeto, setProjeto] = useState(inicial);
   const atual = useRef(inicial);
   const { estado, erro, agora, agendar } = useSalvamento(atual, caminho);
@@ -80,6 +88,13 @@ export default function Globo({ inicial, caminho, bloqueados = [], aoSair, aoCon
   const [pontos, setPontos] = useState<Posicao[]>([]);
   const [editando, setEditando] = useState<Lugar | null>(null);
   const [aviso, setAviso] = useState<{ texto: string; desfazer?: () => void; fixo?: boolean } | null>(null);
+  // Recado das cópias, em lugar próprio para nunca tirar da tela um aviso com Desfazer.
+  const [copiado, setCopiado] = useState<{ texto: string; copiar?: () => void; fixo?: boolean } | null>(null);
+  const [menu, setMenu] = useState<PedidoDeMenu | null>(null);
+  const [comandoPastas, setComandoPastas] = useState<ComandoPastas | null>(null);
+  // Número do pedido de cópia mais novo: o resultado de um pedido antigo é descartado.
+  const copia = useRef(0);
+  useEffect(() => () => { copia.current++; }, []);
   const [vendo, setVendo] = useState<Lugar | null>(null);
   const [pasta, setPasta] = useState<Pasta | null>(null);
   const [ligacao, setLigacao] = useState<Ligacao | null>(null);
@@ -121,9 +136,13 @@ export default function Globo({ inicial, caminho, bloqueados = [], aoSair, aoCon
   function concluir(lista = pontos) {
     if (!ferramenta || ferramenta === 'medir') return;
     if (lista.length < MINIMO[ferramenta]) return;
-    const nome = FERRAMENTAS.find((f) => f.tipo === ferramenta)!.nome;
-    setEditando({ id: crypto.randomUUID(), tipo: ferramenta, nome: `${nome} ${atual.current.lugares.length + 1}`, descricao: '', cor: '#FF5230', visivel: true, pontos: lista, pasta: null });
+    novoLugar(ferramenta, lista);
     usar(null);
+  }
+  /** Abre a ficha de um lugar novo, já com os pontos. */
+  function novoLugar(tipo: TipoLugar, pontos: Posicao[]) {
+    const nome = FERRAMENTAS.find((f) => f.tipo === tipo)!.nome;
+    setEditando({ id: crypto.randomUUID(), tipo, nome: `${nome} ${atual.current.lugares.length + 1}`, descricao: '', cor: '#FF5230', visivel: true, pontos, pasta: null });
   }
   function marcar(p: Posicao) {
     if (ferramenta === 'ponto') { concluir([p]); return; }
@@ -152,6 +171,7 @@ export default function Globo({ inicial, caminho, bloqueados = [], aoSair, aoCon
         const meu = atual.current.lugares.find((l) => l.id === id);
         if (meu) setEditando(meu); else setVendo(visiveis.current.find((l) => l.id === id) ?? null);
       },
+      menu: setMenu,
     });
     globo.current = g;
     return () => { globo.current = null; g.destruir(); };
@@ -160,6 +180,8 @@ export default function Globo({ inicial, caminho, bloqueados = [], aoSair, aoCon
   useEffect(() => { globo.current?.relevo(projeto.relevo); }, [projeto.relevo]);
   useEffect(() => { globo.current?.lugares(noGlobo, ocultos); }, [noGlobo, ocultos]);
   useEffect(() => { globo.current?.rascunho(ferramenta ? pontos : null, ferramenta === 'poligono'); }, [ferramenta, pontos]);
+  useEffect(() => { globo.current?.fonte(ESCALAS[config.fonte]); }, [config.fonte]);
+  useEffect(() => (menu ? globo.current?.aoMoverCamera(() => setMenu(null)) : undefined), [menu]);
   useEffect(() => api.aoFechar(agora), [agora]);
   useEffect(() => {
     if (!aviso || aviso.fixo) return;
@@ -167,8 +189,12 @@ export default function Globo({ inicial, caminho, bloqueados = [], aoSair, aoCon
     return () => clearTimeout(t);
   }, [aviso]);
   useEffect(() => {
+    if (!copiado || copiado.fixo) return;
+    const t = setTimeout(() => setCopiado(null), 8000);
+    return () => clearTimeout(t);
+  }, [copiado]);
+  useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); void agora().catch(() => {}); return; }
       if (!ferramenta || (e.target as HTMLElement).closest('input, select, textarea, button, dialog')) return;
       if (e.key === 'Escape') usar(null);
       else if (e.key === 'Enter') acoes.current.concluir();
@@ -176,7 +202,7 @@ export default function Globo({ inicial, caminho, bloqueados = [], aoSair, aoCon
     };
     addEventListener('keydown', tecla);
     return () => removeEventListener('keydown', tecla);
-  }, [agora, ferramenta]);
+  }, [ferramenta]);
 
   async function sair() {
     try { await agora(); } catch {
@@ -304,23 +330,120 @@ export default function Globo({ inicial, caminho, bloqueados = [], aoSair, aoCon
 
   const norte = () => globo.current?.olhar(0, globo.current.camera().inclinacao);
   const inclinar = () => { const c = globo.current?.camera(); if (c) globo.current!.olhar(c.direcao, c.inclinacao < -80 ? -40 : -89.9); };
+  /** Marca ou desmarca tudo de uma vez: lugares, pastas e dados ligados (os bloqueados ficam como estão). */
+  function marcarTodos(sim: boolean) {
+    const { lugares, pastas, ligacoes } = atual.current;
+    const vaiMudar = (x: { id: string; visivel: boolean }) => x.visivel !== sim && !barrados.has(x.id);
+    const mudam = new Set<{ id: string; visivel: boolean }>([...lugares, ...pastas, ...ligacoes].filter(vaiMudar));
+    if (!mudam.size) return;
+    const ids = (l: { id: string; visivel: boolean }[]) => new Set(l.filter((x) => mudam.has(x)).map((x) => x.id));
+    const trocados = { lugares: ids(lugares), pastas: ids(pastas), ligacoes: ids(ligacoes) };
+    // Só o que mudou é trocado, e o resto do que a pessoa fizer depois continua ao desfazer.
+    const por = (valor: boolean) => {
+      const em = <T extends { id: string; visivel: boolean }>(l: T[], quais: Set<string>) => l.map((x) => (quais.has(x.id) ? { ...x, visivel: valor } : x));
+      mudar({ lugares: em(atual.current.lugares, trocados.lugares), pastas: em(atual.current.pastas, trocados.pastas), ligacoes: em(atual.current.ligacoes, trocados.ligacoes) });
+    };
+    por(sim);
+    setAviso({ texto: sim ? 'Todos os lugares foram marcados.' : 'Todos os lugares foram desmarcados.', desfazer: () => { por(!sim); setAviso(null); } });
+  }
+  function abrirPastas(abrir: boolean) {
+    setPainel(true);
+    setComandoPastas({ abrir });
+  }
+  function buscarLugar() {
+    setPainel(true);
+    requestAnimationFrame(() => {
+      const campo = document.querySelector<HTMLInputElement>('.busca input');
+      const secao = campo?.closest('details');
+      if (secao) secao.open = true;
+      campo?.focus();
+      campo?.select();
+    });
+  }
+  const tudo = [...projeto.lugares, ...projeto.pastas, ...projeto.ligacoes.filter((l) => !barrados.has(l.id))];
+  const marcados = tudo.filter((x) => x.visivel).length;
+  const todosMarcados = tudo.length > 0 && marcados === tudo.length;
+  const temPastas = projeto.pastas.length > 0 || Object.values(estados).some((e) => !!e?.conteudo?.pastas.length);
+
+  /** `avisar` monta o recado mostrado depois de copiar; `falhou` é o que aparece junto do botão Copiar. */
+  async function copiarTexto(texto: string, avisar: (t: string) => string, falhou = texto, pedido = ++copia.current) {
+    const copiou = await copiar(texto);
+    if (pedido !== copia.current) return;
+    if (copiou) setCopiado({ texto: avisar(texto) });
+    // A busca do endereço pode demorar mais do que o sistema aceita para copiar sozinho: um clique resolve.
+    else setCopiado({ texto: falhou, fixo: true, copiar: () => void copiarTexto(texto, avisar, falhou) });
+  }
+  const copiarCoordenadas = (lat: number, lon: number, formato: CopiaCoordenadas) =>
+    void copiarTexto(coordenadasParaCopiar(lat, lon, formato, projeto.coordenadas), (t) => `Coordenadas copiadas: ${t}`);
+  async function copiarEndereco(lat: number, lon: number) {
+    const meu = ++copia.current;
+    setCopiado({ texto: 'Procurando o endereço…', fixo: true });
+    try {
+      const endereco = await enderecoDe(lat, lon, config.copiarEndereco);
+      const credito = '© colaboradores do OpenStreetMap';
+      if (meu === copia.current) await copiarTexto(endereco, (t) => `Endereço aproximado copiado: ${t} (${credito})`, `Endereço aproximado: ${endereco} (${credito})`, meu);
+    } catch (e) { if (meu === copia.current) setCopiado({ texto: mensagem(e), fixo: true }); }
+  }
+  /** Fechar o recado também desiste da busca em andamento. */
+  const fecharCopiado = () => { copia.current++; setCopiado(null); };
+  function itensDoMenu({ lat, lon, lugar }: PedidoDeMenu): ItemGlobo[] {
+    const meu = projeto.lugares.find((l) => l.id === lugar); // lugar de dados ligados é só leitura
+    const sobre: ItemGlobo[] = meu ? ['-',
+      { nome: 'Editar', acao: () => setEditando(meu) },
+      { nome: 'Ocultar', acao: () => {
+        guardar({ ...meu, visivel: false });
+        setAviso({ texto: `“${meu.nome}” foi ocultado.`, desfazer: () => {
+          mudar({ lugares: atual.current.lugares.map((l) => (l.id === meu.id ? { ...l, visivel: true } : l)) });
+          setAviso(null);
+        } });
+      } },
+      { nome: 'Remover', acao: () => remover(meu) }] : [];
+    return [
+      { nome: 'Criar marcador aqui', acao: () => { usar(null); novoLugar('ponto', [[lon, lat]]); } },
+      { nome: 'Copiar coordenadas', acao: () => copiarCoordenadas(lat, lon, config.copiarCoordenadas) },
+      { nome: 'Copiar em outro formato…', sub: FORMATOS_COPIA.map(([id, nome]) => ({ id, nome, detalhe: coordenadasParaCopiar(lat, lon, id, projeto.coordenadas), acao: () => copiarCoordenadas(lat, lon, id) })) },
+      { nome: 'Copiar endereço', acao: () => void copiarEndereco(lat, lon) },
+      { nome: 'Medir a partir daqui', acao: () => { usar('medir'); setPontos([[lon, lat]]); } },
+      { nome: 'Centralizar aqui', acao: () => globo.current?.centralizar(lat, lon) },
+      ...sobre];
+  }
+  const fecharMenu = (devolverFoco: boolean) => {
+    const antes = menu?.antes;
+    if (devolverFoco) {
+      if (antes instanceof HTMLElement && antes.isConnected && antes !== document.body) antes.focus({ preventScroll: true });
+      else (document.activeElement as HTMLElement | null)?.blur();
+    }
+    setMenu(null);
+  };
+
+  const salvarAgora = () => void agora().catch(() => {});
+  const alternar = (f: Ferramenta) => usar(ferramenta === f ? null : f);
+  useAtalhos(config.atalhos, {
+    salvar: salvarAgora, marcador: () => alternar('ponto'), caminho: () => alternar('caminho'), poligono: () => alternar('poligono'), medir: () => alternar('medir'),
+    buscar: buscarLugar, adicionarDados: () => setAdicionando(true), painel: () => setPainel((p) => !p), norte, inclinar,
+    aproximar: () => globo.current?.zoom(0.5), afastar: () => globo.current?.zoom(2), configuracoes: aoConfigurar,
+    marcarTodos: () => marcarTodos(true), desmarcarTodos: () => marcarTodos(false), abrirPastas: () => abrirPastas(true), fecharPastas: () => abrirPastas(false),
+  });
+  const tecla = (id: IdAtalho) => atalhoDe(config.atalhos, id);
   const site = (caminho: string) => () => { window.open(`https://github.com/Bieelogrom/GloboLivre${caminho}`); };
   const menus: GrupoMenu[] = [
     { nome: 'Arquivo', itens: [
-      { nome: 'Salvar agora', atalho: 'Ctrl+S', acao: () => void agora().catch(() => {}) }, { nome: 'Exportar imagem…', acao: () => void foto() }, '-',
+      { nome: 'Salvar agora', atalho: tecla('salvar'), acao: salvarAgora }, { nome: 'Exportar imagem…', acao: () => void foto() }, '-',
       { nome: 'Abrir arquivo de dados…', acao: () => void importarDoComputador() }, { nome: 'Exportar lugares em KML…', acao: () => pedirExportacao('kml') }, { nome: 'Exportar lugares em KMZ…', acao: () => pedirExportacao('kmz') }, '-',
       { nome: 'Voltar aos projetos', acao: () => void sair() }] },
     { nome: 'Adicionar', itens: [
-      { nome: 'Novo marcador', acao: () => usar('ponto') }, { nome: 'Novo caminho', acao: () => usar('caminho') }, { nome: 'Novo polígono', acao: () => usar('poligono') }, '-',
-      { nome: 'Dados de arquivo ou endereço…', acao: () => setAdicionando(true) }, { nome: 'Pasta de lugares…', acao: novaPasta },
+      { nome: 'Novo marcador', atalho: tecla('marcador'), acao: () => usar('ponto') }, { nome: 'Novo caminho', atalho: tecla('caminho'), acao: () => usar('caminho') }, { nome: 'Novo polígono', atalho: tecla('poligono'), acao: () => usar('poligono') }, '-',
+      { nome: 'Dados de arquivo ou endereço…', atalho: tecla('adicionarDados'), acao: () => setAdicionando(true) }, { nome: 'Pasta de lugares…', acao: novaPasta },
       { nome: 'Mapa da web…', acao: () => adicionar.current?.showModal() }] },
     { nome: 'Ver', itens: [
-      { nome: 'Painel lateral', marcado: painel, acao: () => setPainel(!painel) }, { nome: 'Relevo', marcado: projeto.relevo, acao: () => mudar({ relevo: !projeto.relevo }) }, '-',
-      { nome: 'Norte para cima', acao: norte }, { nome: 'Inclinar ou ver de cima', acao: inclinar },
-      { nome: 'Aproximar', acao: () => globo.current?.zoom(0.5) }, { nome: 'Afastar', acao: () => globo.current?.zoom(2) }] },
+      { nome: 'Painel lateral', atalho: tecla('painel'), marcado: painel, acao: () => setPainel(!painel) }, { nome: 'Relevo', marcado: projeto.relevo, acao: () => mudar({ relevo: !projeto.relevo }) }, '-',
+      { nome: 'Norte para cima', atalho: tecla('norte'), acao: norte }, { nome: 'Inclinar ou ver de cima', atalho: tecla('inclinar'), acao: inclinar },
+      { nome: 'Aproximar', atalho: tecla('aproximar'), acao: () => globo.current?.zoom(0.5) }, { nome: 'Afastar', atalho: tecla('afastar'), acao: () => globo.current?.zoom(2) }, '-',
+      { nome: 'Marcar todos os lugares', atalho: tecla('marcarTodos'), acao: () => marcarTodos(true) }, { nome: 'Desmarcar todos os lugares', atalho: tecla('desmarcarTodos'), acao: () => marcarTodos(false) },
+      { nome: 'Abrir todas as pastas', atalho: tecla('abrirPastas'), acao: () => abrirPastas(true) }, { nome: 'Fechar todas as pastas', atalho: tecla('fecharPastas'), acao: () => abrirPastas(false) }] },
     { nome: 'Ferramentas', itens: [
-      { nome: 'Medir distância e área', acao: () => usar('medir') }, '-',
-      { nome: 'Configurações do projeto…', acao: () => configuracoes.current?.showModal() }, { nome: 'Configurações do programa…', acao: aoConfigurar }] },
+      { nome: 'Medir distância e área', atalho: tecla('medir'), acao: () => usar('medir') }, { nome: 'Buscar lugar', atalho: tecla('buscar'), acao: buscarLugar }, '-',
+      { nome: 'Configurações do projeto…', acao: () => configuracoes.current?.showModal() }, { nome: 'Configurações do programa…', atalho: tecla('configuracoes'), acao: aoConfigurar }] },
     { nome: 'Ajuda', itens: [
       { nome: 'Mapas de satélite para importar', acao: site('/blob/main/docs/mapas.md') }, { nome: 'Página do projeto', acao: site('') }, { nome: 'Relatar um problema', acao: site('/issues') }] },
   ];
@@ -345,7 +468,18 @@ export default function Globo({ inicial, caminho, bloqueados = [], aoSair, aoCon
         <details open className="cresce">
         <summary>Lugares</summary>
         {!projeto.lugares.length && !projeto.pastas.length && !projeto.ligacoes.length && <p className="vazio">Desenhe com Marcador, Caminho ou Polígono, ou adicione um arquivo de dados (KML, Shapefile, GeoPackage e outros).</p>}
-        <Arvore pastas={projeto.pastas} lugares={projeto.lugares} acoes={{
+        {tudo.length > 0 && <div className={projeto.pastas.length ? 'linha todos recuo' : 'linha todos'}>
+          <label className="marcar">
+            <input type="checkbox" name="todos" checked={todosMarcados} aria-label="Marcar todos os lugares"
+              ref={(e) => { if (e) e.indeterminate = marcados > 0 && !todosMarcados; }} onChange={() => marcarTodos(!todosMarcados)} />
+            Todos
+          </label>
+          {temPastas && <>
+            <button className="icone direita" aria-label="Abrir todas as pastas" title="Abrir todas as pastas" onClick={() => abrirPastas(true)}><Icone nome="abrirPastas" /></button>
+            <button className="icone" aria-label="Fechar todas as pastas" title="Fechar todas as pastas" onClick={() => abrirPastas(false)}><Icone nome="fecharPastas" /></button>
+          </>}
+        </div>}
+        <Arvore comando={comandoPastas} pastas={projeto.pastas} lugares={projeto.lugares} acoes={{
           ir, abrirLugar: setEditando, editarPasta: setPasta, mover: moverPara,
           mostrarLugar: (l, visivel) => guardar({ ...l, visivel }), mostrarPasta: (p, visivel) => guardarPasta({ ...p, visivel }),
         }} />
@@ -363,7 +497,7 @@ export default function Globo({ inicial, caminho, bloqueados = [], aoSair, aoCon
               {barrada && <p className="nota">Bloqueado: rede local</p>}
               <p className={e?.erro ? 'erro' : 'nota'} role="status">{e?.carregando ? 'Baixando…' : e?.erro || (e?.conteudo ? `${plural(e.conteudo.lugares.length)}, às ${new Date(e.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : '')}</p>
               {!!e?.conteudo?.avisos.length && <p className="nota">Não mostrado: {e.conteudo.avisos.join('; ')}.</p>}
-              {l.visivel && e?.conteudo && <Arvore pastas={e.conteudo.pastas} lugares={e.conteudo.lugares} acoes={{ ir, abrirLugar: setVendo }} />}
+              {l.visivel && e?.conteudo && <Arvore comando={comandoPastas} pastas={e.conteudo.pastas} lugares={e.conteudo.lugares} acoes={{ ir, abrirLugar: setVendo }} />}
             </div>
           );
         })}
@@ -427,8 +561,11 @@ export default function Globo({ inicial, caminho, bloqueados = [], aoSair, aoCon
             </div>
           </div>
         )}
-        {aviso && <div className="aviso" role="status">{aviso.texto}{aviso.desfazer && <button onClick={aviso.desfazer}>Desfazer</button>}{aviso.fixo && <button onClick={() => setAviso(null)}>Fechar</button>}</div>}
-        {lendo && <div className="aviso" role="status">Lendo os dados…<button onClick={() => { lendo.abort(); setLendo(null); }}>Cancelar</button></div>}
+        <div className="avisos">
+          {copiado && <div className="aviso aviso-copia" role="status">{copiado.texto}{copiado.copiar && <button onClick={copiado.copiar}>Copiar</button>}{copiado.fixo && <button onClick={fecharCopiado}>Fechar</button>}</div>}
+          {aviso && <div className="aviso" role="status">{aviso.texto}{aviso.desfazer && <button onClick={aviso.desfazer}>Desfazer</button>}{aviso.fixo && <button onClick={() => setAviso(null)}>Fechar</button>}</div>}
+          {lendo && <div className="aviso" role="status">Lendo os dados…<button onClick={() => { lendo.abort(); setLendo(null); }}>Cancelar</button></div>}
+        </div>
 
         <nav className="controles" aria-label="Navegação">
           <button aria-label="Apontar para o norte" title="Apontar para o norte" onClick={norte}>
@@ -447,6 +584,9 @@ export default function Globo({ inicial, caminho, bloqueados = [], aoSair, aoCon
         {semMaisDetalhe(mapasNoGlobo, vista.altura - (ponto?.elevacao ?? 0), vista.lat) && <span className="limite" role="status">Este mapa não tem mais detalhe. Afaste ou adicione outro mapa.</span>}
         <span className="direita">Altitude da câmera: {formatarAltura(vista.altura, projeto.unidades)}</span>
       </footer>
+
+      {menu && <MenuGlobo key={`${menu.x} ${menu.y} ${menu.lat}`} x={menu.x} y={menu.y} titulo={noGlobo.find((l) => l.id === menu.lugar)?.nome}
+        itens={itensDoMenu(menu)} aoFechar={fecharMenu} />}
 
       <dialog ref={configuracoes} aria-label="Configurações do projeto">
         <form method="dialog">
@@ -514,7 +654,7 @@ function EditarLugar({ lugar, projeto, novo, leitura = false, aoGuardar, aoRemov
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); ref.current?.querySelector('input')?.select(); }, []);
   const [fator, unidade] = projeto.unidades === 'metrico' ? [1, 'm'] : [0.3048, 'pés'];
-  const emTexto = (metros: number) => (metros / fator).toLocaleString('pt-BR', { maximumFractionDigits: 2, useGrouping: false });
+  const emTexto = (metros: number) => (metros / fator).toLocaleString(localNumeros, { maximumFractionDigits: 2, useGrouping: false });
   const [altura, setAltura] = useState(lugar.altura ? emTexto(lugar.altura) : '');
   const [erroAltura, setErroAltura] = useState('');
   const m = medir(l.pontos, l.tipo === 'poligono');
@@ -524,7 +664,7 @@ function EditarLugar({ lugar, projeto, novo, leitura = false, aoGuardar, aoRemov
     // Sem mexer no campo, o valor em metros fica como está, sem arredondar na ida e volta da unidade.
     if (l.tipo === 'poligono' && altura !== (lugar.altura ? emTexto(lugar.altura) : '')) {
       const t = altura.trim();
-      if (t && !/^\d+([.,]\d+)?$/.test(t)) { setErroAltura('Digite a altura só com números, como 12,5.'); return; }
+      if (t && !/^\d+([.,]\d+)?$/.test(t)) { setErroAltura(`Digite a altura só com números, como ${(12.5).toLocaleString(localNumeros)}.`); return; }
       const metros = Number(t.replace(',', '.')) * fator;
       if (metros > 0) novoLugar.altura = metros; else delete novoLugar.altura;
     }

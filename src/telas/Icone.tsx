@@ -13,6 +13,8 @@ const TRACOS = {
   atualizar: 'M19 8a8 8 0 1 0 1 6M20 4v5h-5',
   info: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 11v5M12 8h.01',
   editar: 'M5 19l1-4L16 5l3 3L9 18z',
+  abrirPastas: 'M7 6l5 5 5-5M7 13l5 5 5-5',
+  fecharPastas: 'M7 11l5-5 5 5M7 18l5-5 5 5',
 } as const;
 export type NomeIcone = keyof typeof TRACOS;
 export const Icone = ({ nome }: { nome: NomeIcone }) => (

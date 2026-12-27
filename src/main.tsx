@@ -1,11 +1,12 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useLayoutEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api } from './api';
-import { CONFIG_PADRAO, type Config } from './comum/config';
-import type { Aberto } from './comum/projeto';
+import { CONFIG_PADRAO, ESCALAS, type Config } from './comum/config';
+import { definirSeparador, type Aberto } from './comum/projeto';
 import { RedeLocal } from './telas/Avisos';
 import { Configuracoes } from './telas/Configuracoes';
 import { Inicio } from './telas/Inicio';
+import { useAtalhos } from './telas/useAtalhos';
 import './estilo.css';
 
 // O globo é pesado: só é carregado quando um projeto abre, para a tela inicial aparecer logo.
@@ -17,7 +18,11 @@ function App({ inicial }: { inicial: Config }) {
   // `bloqueados`: endereços da rede local que a pessoa não quis acessar; vale só enquanto o projeto está aberto.
   const [aberto, setAberto] = useState<(Aberto & { bloqueados?: string[] }) | null>(null);
   const configurar = () => setConfigurando(true);
+  definirSeparador(config.separador); // antes das telas serem desenhadas
   const perguntar = !!aberto?.locais?.length && !aberto.bloqueados;
+  useLayoutEffect(() => { document.documentElement.style.setProperty('--f', String(ESCALAS[config.fonte])); }, [config.fonte]);
+  // Com um projeto aberto, quem cuida dos atalhos é o globo.
+  useAtalhos(config.atalhos, aberto ? {} : { configuracoes: configurar });
   return (
     <>
       {!aberto ? <Inicio config={config} aoAbrir={setAberto} aoConfigurar={configurar} /> : perguntar ? (
@@ -25,7 +30,7 @@ function App({ inicial }: { inicial: Config }) {
           aoCancelar={() => void api.sair().finally(() => setAberto(null))} />
       ) : (
         <Suspense fallback={<p className="carregando">Abrindo o globo…</p>}>
-          <Globo key={aberto.caminho} inicial={aberto.projeto} caminho={aberto.caminho} bloqueados={aberto.bloqueados} aoSair={() => setAberto(null)} aoConfigurar={configurar} />
+          <Globo key={aberto.caminho} config={config} inicial={aberto.projeto} caminho={aberto.caminho} bloqueados={aberto.bloqueados} aoSair={() => setAberto(null)} aoConfigurar={configurar} />
         </Suspense>
       )}
       {configurando && <Configuracoes config={config} aoFechar={() => setConfigurando(false)}

@@ -1,0 +1,463 @@
+# Ajuda do GloboLivre
+
+O GloboLivre é um globo 3D para o computador. Você escolhe os mapas que cobrem o globo, desenha lugares, mede distâncias e áreas e guarda tudo em um projeto. Esta ajuda explica cada parte do programa, para quem nunca usou um programa de mapas.
+
+## Primeiros passos
+
+O GloboLivre roda a partir do código do projeto. Ainda não há instalador. Para abrir, você precisa do Node.js, na versão 22.18 ou mais nova. No Windows, dê dois cliques em `GloboLivre.cmd`, dentro da pasta do programa. Ele instala o que faltar e abre o programa.
+
+Ao abrir o programa, aparece a **tela inicial**. Ela tem a lista de **Recentes**, o botão **Abrir projeto…** para escolher um arquivo, o formulário **Novo projeto** e o botão **Configurações**, na lateral.
+
+Um projeto aberto mostra estas partes:
+
+- **Barra de menus**, no alto: Arquivo, Adicionar, Ver, Ferramentas e Ajuda. Quase tudo o que o programa faz está ali.
+- **Nome do projeto** e o aviso **Salvo**, que mostra se as mudanças já foram gravadas. O botão **← Projetos** volta à tela inicial.
+- **Painel lateral**, à esquerda, com três partes: **Buscar**, **Lugares** e **Mapas**. Ele pode ser escondido.
+- **Globo**, no centro. É ali que você navega e desenha.
+- **Barra de ferramentas**, sobre o globo: mostrar ou ocultar o painel, Marcador, Caminho, Polígono, Medir, Salvar imagem e o ícone de engrenagem, que abre as configurações do projeto.
+- **Controles**, no canto do globo: bússola, 3D, + e −.
+- **Barra de baixo**: coordenadas do ponto sob o mouse, elevação, avisos e altitude da câmera.
+
+## Projetos
+
+Um projeto guarda os mapas, os lugares, as pastas, os dados ligados, a vista do globo e as configurações. Ele é salvo em um arquivo com a extensão `.globolivre`.
+
+### Criar um projeto
+
+1. Na tela inicial, digite o **Nome** do projeto.
+2. Escolha o **Mapa base**: Satélite (NASA), Ruas (OpenStreetMap), Topográfico (OpenTopoMap) ou **Seu mapa**, para colar o endereço de outro mapa.
+3. Escolha o **Local inicial**: Brasil, Mundo, São Paulo, Rio de Janeiro, Lisboa ou **Digitar coordenadas**, com latitude e longitude em graus.
+4. Confira **Unidades**, **Coordenadas** e **Mostrar relevo 3D**. Os valores iniciais vêm das configurações do programa.
+5. Clique em **Criar projeto** e escolha onde guardar o arquivo. A janela sugere a pasta Documentos e o nome do projeto.
+
+### Abrir um projeto
+
+Clique em **Abrir projeto…** e escolha um arquivo `.globolivre`. Você também pode clicar em um item da lista **Recentes**, que guarda até 12 projetos.
+
+Se o arquivo foi movido ou apagado, o item aparece como **Arquivo não encontrado**. O botão **×** tira o projeto da lista, mas não apaga o arquivo.
+
+### Salvamento automático
+
+Cada mudança é gravada sozinha, logo depois de feita. O aviso **Salvo** mostra o estado: **Salvando…** enquanto grava e **Não foi possível salvar** quando algo falha. Nesse caso, clique em **Tentar de novo**. Para gravar na hora, use **Ctrl+S**.
+
+Ao voltar à tela inicial, o programa grava antes de sair. Se não conseguir, avisa e pergunta se você quer sair mesmo assim.
+
+Um projeto pode ter até 200 MB. Acima disso, o programa não grava e avisa. O arquivo anterior continua como estava.
+
+### O arquivo `.globolivre`
+
+É um arquivo de texto. Além dos lugares e das configurações, ele guarda o endereço completo de cada mapa e de cada dado ligado, inclusive as chaves de acesso que esses endereços tiverem. Veja **Privacidade e segurança**.
+
+### Configurações do projeto
+
+Clique no ícone de engrenagem da barra de ferramentas, ou vá em **Ferramentas > Configurações do projeto…**. Ali você muda o **Nome**, as **Unidades**, o formato das **Coordenadas** e se o **Relevo 3D** fica ligado. A mudança fica salva no projeto.
+
+## Navegar no globo
+
+O globo gira, aproxima e inclina com o mouse. A barra de baixo mostra as coordenadas do ponto que está sob o cursor.
+
+### Com o mouse
+
+- Arraste com o **botão esquerdo** para girar e mover o globo.
+- Gire a **roda do mouse** para aproximar e afastar.
+- Arraste com o **botão direito** para aproximar e afastar.
+- Arraste com o **botão do meio**, ou com **Ctrl** e o botão esquerdo, para inclinar a vista.
+
+Um clique com o botão direito, sem arrastar, abre o menu descrito em **Menu do botão direito**.
+
+Por enquanto, o globo só se move com o mouse.
+
+### Botões do canto
+
+- **N**, a bússola: gira a vista para o norte, que fica no topo.
+- **3D**: alterna entre ver o globo de lado, inclinado, e ver de cima.
+- **+**: aproxima.
+- **−**: afasta.
+
+Os mesmos comandos estão no menu **Ver**, com os nomes Norte para cima, Inclinar ou ver de cima, Aproximar e Afastar.
+
+### Barra de baixo
+
+- À esquerda: as **coordenadas** do ponto sob o mouse, no formato escolhido no projeto. Quando o relevo está ligado, aparece também a **elevação** desse ponto.
+- No centro: o aviso **Este mapa não tem mais detalhe**, quando a vista passa do que o mapa consegue mostrar. Veja **Mapas**.
+- À direita: a **altitude da câmera**, que é a altura da vista, nas unidades do projeto.
+
+### Painel lateral
+
+Para ganhar espaço, esconda o painel pelo botão da barra de ferramentas ou por **Ver > Painel lateral**.
+
+### Voar até um lugar
+
+Ao buscar um lugar, ao clicar no nome de um lugar na lista ou ao clicar no nome de uma pasta, a câmera voa até ele, em uma animação.
+
+## Buscar
+
+O campo **Lugar ou coordenadas** fica no alto do painel lateral. Digite e aperte **Enter**, ou clique em **Ir**.
+
+- **Coordenadas**: digite latitude e longitude. Formatos aceitos: `-23.55, -46.63`, `-23.55 -46.63`, `-23,55 -46,63` e `-23,55; -46,63`. Também aceitos, com graus, minutos e segundos (segundos opcionais) e o hemisfério no fim de cada parte: `23° 33' 41,0" S, 46° 39' 21,2" O` e `23° 33,683' S, 46° 39,353' O`. As letras N, S, L, O, E e W valem, em maiúsculas ou minúsculas. Nos minutos e segundos, também valem as aspas curvas e os apóstrofos comuns. A latitude vai até 90 e a longitude até 180. O programa vai direto ao ponto, sem usar a internet. Tudo o que o programa copia pode ser colado na busca. Qualquer texto que não seja reconhecido como coordenada é tratado como nome e vai para a busca do OpenStreetMap.
+- **Nome de lugar ou endereço**: o programa consulta o Nominatim, um serviço de busca de nomes e endereços do OpenStreetMap. Só o texto digitado é enviado. Os resultados aparecem em uma lista de até 6 itens. Se houver um único resultado, o globo vai direto até ele.
+
+Mensagens comuns: **Nada encontrado. Tente outro nome.** aparece quando a busca não acha nada. **A busca não respondeu. Confira sua conexão.** aparece quando não há internet. Para fechar a lista de resultados, aperte **Esc**.
+
+## Lugares e pastas
+
+A seção **Lugares**, no painel lateral, mostra tudo o que está no projeto em forma de árvore: pastas, lugares e dados ligados a um endereço.
+
+### Mostrar e ocultar
+
+- Marque ou desmarque a caixinha ao lado de um lugar ou de uma pasta para mostrar ou ocultar no globo. Ao ocultar uma pasta, todos os lugares dentro dela somem.
+- A caixa **Todos**, no topo da seção, mostra ou oculta de uma vez os lugares, as pastas e os dados ligados do projeto. Com alguns marcados, a caixa fica em um estado intermediário. A ação pode ser desfeita pelo botão **Desfazer** que aparece logo depois.
+- Os itens que a própria fonte de um dado ligado manda ocultar continuam ocultos. **Todos** não os mostra.
+- Os mesmos comandos estão no menu **Ver**, em **Marcar todos os lugares** e **Desmarcar todos os lugares**.
+
+### Abrir e fechar pastas
+
+- Clique na seta ao lado de uma pasta para abrir ou fechar.
+- Ao lado de **Todos**, os botões de abrir e fechar todas as pastas abrem ou fecham de uma vez todas as pastas, inclusive as que estão dentro de outras. O menu **Ver** tem os mesmos comandos, **Abrir todas as pastas** e **Fechar todas as pastas**.
+- Uma pasta com muitos itens dentro começa fechada.
+
+### Criar e organizar
+
+- **Nova pasta**, no painel ou em **Adicionar > Pasta de lugares…**, cria uma pasta. Dentro de uma pasta podem existir outras pastas.
+- Arraste um lugar ou uma pasta sobre outra pasta para colocá-lo dentro dela. Arraste para o alto da lista para tirá-lo de dentro de uma pasta.
+- Clique no nome de uma pasta para ir até tudo o que há dentro dela.
+- Clique no lápis da pasta para mudar o nome ou removê-la.
+
+### Remover
+
+- Remover uma pasta remove também tudo o que está dentro dela. Logo depois aparece o botão **Desfazer**, por alguns segundos.
+- Para remover um lugar, abra a ficha dele e clique em **Remover**. Também aparece **Desfazer**.
+
+A lista mostra até 300 lugares de uma mesma pasta. Os outros continuam no globo, e a lista indica quantos são.
+
+### Lugares importados e dados ligados
+
+Lugares que vieram de um arquivo importado entram no projeto como cópia. Eles podem ser editados como os seus. Os dados ligados a um endereço não podem ser editados. Para eles, use **Ver informações**. Veja **Dados ligados a um endereço**.
+
+## Marcador, caminho e polígono
+
+Use os botões **Marcador**, **Caminho** e **Polígono** da barra de ferramentas, ou o menu **Adicionar**.
+
+- **Marcador**: um clique no ponto desejado. Pronto.
+- **Caminho**: clique em cada ponto da linha. São necessários pelo menos 2 pontos.
+- **Polígono**: clique em cada canto da área. São necessários pelo menos 3 pontos. O programa fecha a forma sozinho.
+
+Para terminar um caminho ou um polígono, dê **duplo clique**, aperte **Enter** ou clique em **Concluir**. Enquanto desenha, **Backspace** apaga o último ponto, **Esc** cancela o desenho, e o botão **Desfazer ponto** também apaga o último. No painel de desenho aparecem a distância ou o perímetro e, no polígono, a área, ao vivo.
+
+Depois de concluir, abre-se a ficha do lugar:
+
+- **Nome**, e **Descrição**, um texto livre de até 5000 caracteres.
+- **Cor**, escolhida entre seis cores da paleta do programa.
+- **Altura em metros**, só no polígono e opcional. Com altura, o polígono vira um prédio que sai do chão. Veja **Abrir arquivos de dados**.
+- **Pasta**, se você tiver criado pastas.
+
+**Guardar** grava o lugar. **Cancelar**, ou **Descartar** no caso de lugar novo, fecha sem gravar.
+
+Para editar depois, clique no lugar no globo ou no lápis dele na lista.
+
+## Medir
+
+Clique em **Medir** na barra de ferramentas, ou vá em **Ferramentas > Medir distância e área**. Depois, clique em dois ou mais pontos.
+
+- Em uma linha, o painel mostra a **distância** total.
+- Em uma área, o painel mostra o **perímetro**. Com três pontos ou mais, mostra também a **área**, como se a linha fosse fechada.
+- **Desfazer ponto** apaga o último ponto. **Limpar** recomeça a medição. **Fechar** encerra a ferramenta.
+
+A medição não vira lugar e não fica salva no projeto. Ela some quando você fecha a ferramenta.
+
+As unidades vêm do projeto: metros e quilômetros, pés e milhas, ou pés e milhas náuticas. A área aparece na unidade que melhor cabe no tamanho, como metros quadrados, hectares ou quilômetros quadrados.
+
+## Mapas
+
+Os mapas cobrem o globo. Cada mapa é uma camada: as camadas de cima tapam as de baixo. O painel **Mapas** lista as camadas do projeto.
+
+### Ordem, transparência e remoção
+
+- O primeiro mapa da lista fica por cima. Use as setas **↑** e **↓** para mudar a ordem.
+- A barra **Opacidade**, de cada mapa, deixa o mapa mais ou menos transparente.
+- A caixinha ao lado do nome mostra ou oculta o mapa.
+- O botão **×** remove o mapa do projeto.
+
+Se uma parte do mapa não carregar, aparece o aviso **Parte deste mapa não carregou**. Isso costuma acontecer por falta de internet ou por falha no servidor do mapa.
+
+### Relevo 3D
+
+Marque **Relevo 3D** no painel **Mapas**, ou vá em **Ver > Relevo**, para mostrar montanhas e vales. Com o relevo ligado, a barra de baixo também mostra a elevação do ponto sob o mouse. Os dados de altura vêm de um serviço aberto, o Terrain Tiles, hospedado pela Amazon. Se eles não chegarem, o globo fica liso, e o programa tenta de novo sozinho.
+
+### Mapas prontos
+
+Em **Adicionar mapa**, ou em **Adicionar > Mapa da web…**, a lista traz três mapas prontos: Satélite (NASA), Ruas (OpenStreetMap) e Topográfico (OpenTopoMap). Um clique adiciona o mapa ao projeto.
+
+### Mapa por endereço
+
+Na mesma janela, em **Ou cole a URL de um mapa da web**, informe:
+
+- **Endereço**: começa com `https://` ou `http://` e tem `{z}`, `{x}` e `{y}`, que o programa troca pela posição de cada pedaço do mapa. Um exemplo é `https://servidor/{z}/{x}/{y}.png`.
+- **Nome**: como o mapa aparece na lista.
+- **Autor ou fonte**: a atribuição do mapa. Ela aparece na tela e na imagem salva.
+- **Nível máximo de detalhe**: até onde o mapa tem imagens. O padrão é 19. Se não souber, deixe o padrão.
+
+Cada serviço de mapas tem termos de uso próprios, que podem mudar. Confira antes de usar e mantenha a atribuição. O guia `docs/mapas.md`, dentro da pasta do programa, traz endereços testados e os termos de cada um.
+
+### Por que o satélite fica borrado de perto
+
+Uma imagem de satélite tem um limite de detalhe: cada pixel, o menor ponto da imagem, cobre uma certa distância no chão. O Satélite (NASA) do programa cobre o planeta inteiro. De longe, ele fica bom. De perto, o detalhe acaba e a imagem fica borrada. Quando a vista se aproxima, ele passa a usar uma imagem de 1999, feita por satélites Landsat, com cerca de 30 metros por pixel. Por isso, ruas e casas não aparecem nele. Para ruas, use o mapa Ruas (OpenStreetMap).
+
+Quando a vista passa do detalhe disponível, a barra de baixo mostra **Este mapa não tem mais detalhe**. Para ver mais de perto, adicione um mapa de maior resolução. Um exemplo é o Sentinel-2 da EOX, com cerca de 10 metros por pixel. Ele é gratuito só para uso pessoal e não comercial, por isso não vem no programa. O endereço e os termos estão em `docs/mapas.md`.
+
+## Abrir arquivos de dados
+
+Em **Adicionar > Dados de arquivo ou endereço…**, ou em **Arquivo > Abrir arquivo de dados…**, escolha um arquivo do computador ou informe um endereço da internet. Enquanto o arquivo é lido, aparece **Lendo os dados…**, com o botão **Cancelar**.
+
+O que entrou no projeto aparece como uma pasta nova, com o nome do arquivo. O globo vai até os dados, e um aviso permite **Desfazer**.
+
+### Formatos que o programa abre
+
+- **KML e KMZ**: formatos de lugares e desenhos. O KMZ é um KML compactado.
+- **GeoJSON**: arquivos `.geojson` ou `.json`.
+- **Shapefile**: um formato comum de dados geográficos, feito de vários arquivos. Escolha o `.shp`, que precisa estar junto dos arquivos `.dbf`, `.shx` e `.prj`, com o mesmo nome e na mesma pasta. Também vale um `.zip` com esses arquivos.
+- **GeoPackage**: arquivos `.gpkg`.
+- **MapInfo** em MIF e MID: arquivos `.mif`, com o `.mid` de mesmo nome, quando houver.
+
+### O que ainda não abre
+
+Ainda não são lidos: arquivos `.tab` do MapInfo, GeoTIFF, modelos 3D (GLB, OBJ e USD), 3D Tiles, arquivos GPX, CSV e TXT, e mapas WMS e WMTS.
+
+Para um `.tab`, exporte do MapInfo no formato MapInfo Interchange (`.mif`). No QGIS, exporte como MapInfo MIF ou GeoPackage.
+
+Em um KML, ainda não aparecem imagens sobrepostas, modelos 3D, passeios, ícones próprios nem alturas acima do chão.
+
+### Limites
+
+- Até 100 MB por arquivo. Isso vale também para KMZ e ZIP.
+- Até 10 mil lugares por leitura. Se houver mais, o excesso fica de fora e o aviso informa.
+- Até 2 milhões de pontos, contando os vértices de linhas e áreas.
+
+Quando algo não pode ser lido, o aviso mostra o que ficou de fora, com o título **Não mostrado**.
+
+### Sistema de coordenadas, de forma simples
+
+Coordenadas são os números que dizem onde um ponto está. A forma mais comum é latitude e longitude em graus, como `-23,55` e `-46,63`. Muitos mapas oficiais usam outro sistema, em metros, como o UTM. Nesse caso, cada ponto tem um número de leste e um número de norte.
+
+Um arquivo deveria dizer em qual sistema está. Quando diz, o programa converte sozinho. Quando não diz, aparece a pergunta **Sistema de coordenadas**: escolha da lista ou clique em **Outro código EPSG…** e digite o número do sistema, por exemplo `31983`. Esses números vêm de uma lista internacional de sistemas, chamada EPSG. Se você não souber qual é, pergunte a quem criou o arquivo.
+
+Sem o sistema certo, os lugares caem em outro ponto do mundo. O sistema SAD69 e o Córrego Alegre têm precisão de cerca de 5 metros.
+
+### Prédios pela altura
+
+Um polígono com altura vira um prédio: ele sai do chão e sobe até a altura informada. A altura pode vir do arquivo, em campos com nomes como `height`, `altura` ou `building:height`. Você também pode digitar a altura na ficha do lugar. Valores acima de 1000 metros são ignorados.
+
+### Atributos e descrições
+
+Clique em um elemento importado e escolha **Ver informações** para ver a tabela de atributos do arquivo. Descrições com HTML aparecem como texto simples, sem o código.
+
+### Links dentro de um KML
+
+Um KML pode apontar para outros arquivos na internet. O programa baixa esses links, até 20 no total e com até 3 níveis de profundidade. Os que não abrem aparecem em **Não mostrado**. Um link dentro de um KML não pode levar à rede local do seu computador. Veja **Privacidade e segurança**.
+
+## Dados ligados a um endereço
+
+Em **Adicionar dados**, informe um endereço de KML, KMZ, GeoJSON, Shapefile em ZIP, GeoPackage ou MapInfo. Escolha uma destas opções:
+
+- **Importar uma cópia**: os dados vão para o projeto e podem ser editados. Eles não acompanham a fonte.
+- **Manter ligado ao endereço**: o programa guarda só o endereço e baixa os dados. Os dados não podem ser editados, e acompanham a fonte.
+
+Os dados ligados aparecem na seção **Lugares**, com a opção **Atualizar** de cada um. O intervalo de atualização pode ser: só ao abrir ou quando você pedir, que é o padrão; a cada minuto; a cada 5, 15 ou 60 minutos.
+
+Se uma atualização falhar, os dados anteriores continuam no globo, e a mensagem de erro aparece ao lado do nome. Você pode mostrar ou ocultar um dado ligado pela caixinha, mudar o nome e o intervalo, ou removê-lo. Um projeto aceita até 50 dados ligados.
+
+O arquivo do projeto guarda só o endereço, e não os dados. Se o endereço tiver uma chave de acesso, ela também fica guardada. Veja **Privacidade e segurança**.
+
+## Exportar e salvar imagem
+
+### Salvar imagem
+
+Clique em **Salvar imagem** na barra de ferramentas, ou vá em **Arquivo > Exportar imagem…**. O programa salva um PNG com o que aparece no globo, sem o painel lateral. Embaixo da imagem, são escritas as fontes dos mapas visíveis e do relevo.
+
+### Exportar lugares
+
+Vá em **Arquivo > Exportar lugares em KML…** ou **Exportar lugares em KMZ…**. O arquivo leva os lugares com as pastas, o nome, a descrição, a cor, os atributos e a altura dos prédios. Os mapas não entram na exportação.
+
+Os dados ligados entram como links para o endereço deles. Se algum desses endereços tiver uma chave de acesso, o programa avisa antes de gravar. Veja **Privacidade e segurança**.
+
+## Configurações
+
+Abra as configurações pela tela inicial, no botão **Configurações**, ou dentro de um projeto, em **Ferramentas > Configurações do programa…**. As configurações valem para todos os projetos. As seções aparecem nesta ordem:
+
+- **Aparência**: Igual ao sistema, Claro ou Escuro. Logo abaixo, **Tamanho da fonte**: Pequena, Normal, Grande ou Muito grande. O tamanho vale para todas as telas, inclusive as janelas, e fica salvo.
+- **Formatos**: como coordenadas e endereços são copiados e mostrados. Veja **Formatos**.
+- **Atalhos de teclado**: a lista de atalhos, que podem ser trocados. Veja **Atalhos de teclado**.
+- **Novos projetos**: as unidades e o formato de coordenadas que vêm marcados ao criar um projeto.
+- **Página inicial**: **Mostrar uma frase ao abrir**. A frase vem do Wikiquote. Se não houver internet, aparece uma frase do próprio programa.
+- **Atualizações**: **Procurar ao abrir o programa**, que vem ligado, e o botão **Procurar atualizações**. Veja **Atualizações**.
+
+## Formatos
+
+Em **Configurações do programa**, na seção **Formatos**, você escolhe como o programa copia coordenadas e endereços e como mostra os números na tela. As escolhas valem para todos os projetos.
+
+### Coordenadas ao copiar
+
+É o formato usado pelo **Copiar coordenadas** do menu do botão direito:
+
+- **Graus decimais com ponto**: `-41.823100, 21.999200`. É o padrão.
+- **Graus decimais com vírgula**: `-41,823100 21,999200`.
+- **Graus, minutos e segundos**: graus, minutos e segundos de arco, com as letras N ou S para latitude e L ou O para longitude.
+- **Graus e minutos decimais**: graus inteiros e minutos com casas decimais.
+- **Como na barra de baixo**: usa o formato que aparece na barra de baixo, escolhido no projeto em **Coordenadas**.
+
+### Separador decimal na tela
+
+Escolha entre **Vírgula (12,5)**, que é o padrão, e **Ponto (12.5)**. A escolha vale para a tela inteira: coordenadas, altura, distância e área. Com o ponto, o milhar aparece com vírgula, como em `1,250.5`. Com a vírgula, o milhar aparece com ponto, como em `1.250,5`. Ao copiar, esta opção muda só os formatos **Graus, minutos e segundos**, **Graus e minutos decimais** e **Como na barra de baixo**. Os formatos **Graus decimais com ponto** e **Graus decimais com vírgula** não mudam.
+
+### Endereço ao copiar
+
+**Copiar endereço**, no menu do botão direito, procura o endereço do ponto no Nominatim, o serviço de busca de endereços do OpenStreetMap. O resultado é aproximado: é o endereço mais próximo que o serviço conhece, e pode não ser exatamente o do ponto. Escolha a forma:
+
+- **Curto** (padrão): rua e número, bairro, cidade, estado e CEP. Exemplo: `Avenida Paulista, 1578, Morro dos Ingleses, São Paulo - SP, 01310-200`.
+- **Completo**: o endereço inteiro que o serviço devolve, com todos os detalhes que ele tiver.
+
+### Copiar em outro formato
+
+No menu do botão direito, **Copiar em outro formato…** lista as coordenadas do ponto clicado nos formatos acima. Cada opção mostra um exemplo. O endereço não entra nessa lista: ele é escolhido em **Endereço ao copiar**, nas configurações. A escolha de formato vale só para aquela vez. A configuração não muda.
+
+## Atalhos de teclado
+
+Os atalhos ficam em **Configurações do programa**, na seção **Atalhos de teclado**, sob **Ver e trocar atalhos**. Para trocar, clique no atalho e aperte a nova combinação. **Esc** cancela. Cada linha tem o botão **↺**, que volta aquele atalho ao padrão. O botão **Restaurar todos os atalhos** volta todos de uma vez.
+
+| Ação | Atalho padrão |
+|---|---|
+| Salvar agora | Ctrl+S |
+| Novo marcador | Ctrl+M |
+| Novo caminho | Ctrl+L |
+| Novo polígono | Ctrl+G |
+| Medir distância e área | Ctrl+D |
+| Buscar lugar | Ctrl+F |
+| Adicionar dados | Ctrl+O |
+| Painel lateral | Ctrl+B |
+| Norte para cima | Ctrl+Shift+N |
+| Inclinar ou ver de cima | Ctrl+I |
+| Aproximar | Ctrl+Mais |
+| Afastar | Ctrl+Menos |
+| Configurações do programa | Ctrl+Vírgula |
+| Marcar todos os lugares | Ctrl+Shift+A |
+| Desmarcar todos os lugares | Ctrl+Shift+D |
+| Abrir todas as pastas | Ctrl+Shift+E |
+| Fechar todas as pastas | Ctrl+Shift+R |
+
+Regras:
+
+- Um atalho não dispara enquanto você digita em um campo, nem com uma janela aberta, nem dentro de um menu. A exceção é **Salvar agora**: ele funciona mesmo com o cursor em um campo ou com uma janela aberta, desde que o atalho use Ctrl ou Alt.
+- Se a combinação já é usada por outra ação, o programa recusa e mostra o nome da ação que a usa. Troque antes aquele atalho, ou escolha outra combinação.
+- Algumas combinações são recusadas porque são do sistema ou dos campos de texto. Exemplos: Tab, Esc, Enter, Backspace, Delete, as setas, Ctrl+C, Ctrl+V, Ctrl+X, Ctrl+A, Ctrl+Z e Alt+F4. Combinações com Ctrl+Alt também são recusadas, porque esse conjunto é usado para digitar símbolos.
+- Enquanto desenha, **Enter** conclui, **Esc** cancela e **Backspace** apaga o último ponto. Essas três teclas são fixas. Nos menus, as setas andam pelas opções, e **Esc** fecha o menu ou a janela.
+
+O globo ainda não se move pelo teclado. Use o mouse para girar, aproximar e inclinar.
+
+## Menu do botão direito
+
+Clique com o **botão direito** sobre o globo, sem arrastar, para abrir uma lista de ações para aquele ponto:
+
+- **Criar marcador aqui**: cria um marcador no ponto.
+- **Copiar coordenadas**: copia as coordenadas do ponto, no formato escolhido em **Formatos**.
+- **Copiar em outro formato…**: lista as coordenadas do ponto em outros formatos. A escolha vale só para aquela vez.
+- **Copiar endereço**: busca o endereço do ponto no OpenStreetMap, pelo serviço Nominatim, e copia o resultado. Precisa de internet, e o serviço tem limite de uso. A busca envia as coordenadas daquele ponto. Se não houver internet ou resultado, aparece uma mensagem.
+- **Medir a partir daqui**: começa uma medição nesse ponto.
+- **Centralizar aqui**: move a vista para o ponto.
+
+Algumas regras:
+
+- O menu não abre enquanto você desenha ou mede. Também não abre quando o clique é no céu, fora do globo.
+- Se o clique for sobre um marcador, as coordenadas e o endereço são os do marcador.
+- Se o clique for sobre um lugar seu, a lista também traz **Editar**, **Ocultar** e **Remover**. Em um dado ligado a um endereço, a lista não oferece **Editar** nem **Remover**, porque esses dados não podem ser alterados aqui.
+- Se a busca do endereço demorar, ou o computador não conseguir copiar sozinho, o aviso traz um botão **Copiar**.
+- Enquanto aparece **Procurando o endereço…**, o botão **Fechar** desiste da busca.
+- O menu fecha quando a vista se move.
+
+Arrastar com o botão direito continua dando zoom.
+
+## Ajuda
+
+No menu **Ajuda** estão estas opções:
+
+- **Mapas de satélite para importar**: abre no navegador o guia de mapas.
+- **Página do projeto**: abre no navegador a página do GloboLivre.
+- **Relatar um problema**: abre no navegador a página para contar o que aconteceu.
+
+## Privacidade e segurança
+
+O projeto fica no lugar do computador que você escolheu. O programa não envia o projeto para nenhum serviço. O que sai do computador são só os pedidos listados abaixo, e apenas quando você usa cada recurso.
+
+### O que sai do computador
+
+- **Mapas**: os servidores de cada mapa que você escolheu (satélite da NASA, OpenStreetMap, OpenTopoMap, ou o endereço que você colou) recebem os pedidos das imagens. Como em qualquer site, eles veem o endereço de rede do seu computador.
+- **Relevo**: quando o relevo está ligado, o programa baixa os dados de altura do Terrain Tiles, hospedado pela Amazon.
+- **Busca por nome**: o texto digitado vai para o Nominatim, um serviço de busca de nomes e endereços do OpenStreetMap. Só as coordenadas em um dos formatos aceitos, listados em **Buscar**, não saem do computador. Qualquer outro texto é tratado como nome e sai.
+- **Copiar endereço**, no menu do botão direito: as coordenadas do ponto vão para o Nominatim, do OpenStreetMap, só quando você escolhe essa opção.
+- **Frase da tela inicial**: o programa pede uma página do Wikiquote (pt.wikiquote.org), no máximo uma vez por semana para cada autor. Para desligar, veja **Mostrar uma frase ao abrir** nas configurações.
+- **Atualizações**: o programa consulta o repositório de onde a pasta do programa foi baixada, ao abrir, se a opção estiver ligada, ou quando você pede.
+- **Dados ligados e links de KML**: o programa acessa os endereços que você informou e os links que vêm dentro dos arquivos.
+- **Menu Ajuda**: os itens abrem páginas no navegador, e só quando você clica.
+
+Fora isso, o programa não envia nada.
+
+### Rede local
+
+Endereços como `192.168.0.10`, `10.0.0.5` ou `localhost` apontam para aparelhos da sua rede, como um computador, um roteador ou um servidor da casa ou do trabalho. Esses são os endereços da rede local.
+
+Se você abrir um projeto que traz esses endereços, sem ter sido você quem o criou, o programa pergunta antes de acessar a rede. Você pode escolher:
+
+- **Cancelar**: volta à tela inicial.
+- **Abrir sem acessar**: abre o projeto, mas o que depende desses endereços fica de fora. Nada é apagado. Essa é a opção padrão.
+- **Permitir**: o programa acessa esses endereços para este projeto.
+
+**Permitir** fica guardado neste computador, para este projeto, e não vai dentro do arquivo `.globolivre`. **Abrir sem acessar** vale só para aquela vez, e o programa pergunta de novo na próxima abertura. Enquanto isso, os mapas e dados nesses endereços aparecem como **Bloqueado: rede local**.
+
+### Links com senha ou chave
+
+Alguns links levam uma senha ou uma chave de acesso. Isso acontece de duas formas: usuário e senha escritos no próprio endereço, como `https://usuario:senha@...`, ou um parâmetro com nome como `key`, `token`, `senha` ou `chave`. Quando isso acontece:
+
+- Ao digitar o endereço, o programa avisa que a senha ou a chave fica guardada no arquivo do projeto.
+- Na tela, a senha ou a chave aparece escondida, como `•••`.
+- O arquivo `.globolivre` guarda o endereço completo, com a senha ou a chave. Quem receber o arquivo também poderá usar essa chave. Um mapa com chave no endereço também fica guardado inteiro no arquivo.
+- Ao exportar um KML ou KMZ com esses links, o programa pergunta: **Cancelar**, **Exportar assim mesmo** ou **Exportar sem esses links**. A opção padrão é **Exportar sem esses links**. Escolher essa opção não muda o projeto.
+
+O aviso cobre os links. Uma chave escrita no texto de uma descrição de lugar ainda não é avisada. Antes de enviar um projeto ou um arquivo exportado para outra pessoa, confira se há chaves nele.
+
+### Onde ficam as configurações
+
+Configurações, lista de recentes e permissões da rede local ficam na pasta de dados do próprio programa, e não dentro dos projetos. No Windows, essa pasta costuma ser `AppData\Roaming\GloboLivre`.
+
+## Atualizações
+
+### Procurar e atualizar
+
+Em **Configurações > Atualizações**, clique em **Procurar atualizações**. Se houver uma versão nova, aparece a lista do que mudou. O botão **Baixar e reiniciar** atualiza o programa e o abre de novo.
+
+Esse jeito de atualizar funciona para cópias baixadas pelo Git. Se a pasta do programa veio de um arquivo ZIP, o programa avisa que não dá para atualizar por ali.
+
+O programa só avança para a versão nova. Ele não apaga nem mistura o que você mudou no código. Se houver mudanças suas que ainda não foram gravadas no Git, ele pede para guardá-las antes de atualizar.
+
+Se a opção **Procurar ao abrir o programa** estiver ligada, o programa faz essa consulta sozinho ao abrir. Para desligar, desmarque a opção.
+
+## Problemas comuns
+
+- **Não foi possível salvar**: clique em **Tentar de novo**. Confira se a pasta do projeto está acessível e se há espaço no disco. Não feche o programa enquanto o aviso estiver aparecendo.
+- **Arquivo não encontrado**, na lista de recentes: o projeto foi movido ou apagado. Procure o arquivo. Se ele não existe mais, tire o item da lista com **×**.
+- **O arquivo não é um projeto do GloboLivre** ou **O arquivo está danificado**: o arquivo foi alterado ou não foi criado pelo programa.
+- **Este projeto foi feito em uma versão mais nova do GloboLivre**: atualize o programa antes de abrir o projeto.
+- **O projeto passaria de 200 MB**: o programa não grava, para o projeto continuar podendo ser aberto. Remova dados ou mantenha-os ligados ao endereço de origem.
+- **O arquivo não diz em que sistema de coordenadas está**: escolha o sistema na lista ou digite o número EPSG. Veja **Sistema de coordenadas, de forma simples**.
+- **Nenhum lugar foi encontrado nesses dados**: o arquivo pode estar vazio ou ter um formato que o programa ainda não lê.
+- **Não mostrado**, no aviso: o texto diz o que ficou de fora da leitura.
+- **Um arquivo `.tab` não é lido**: exporte do MapInfo no formato MIF. Veja **O que ainda não abre**.
+- **O GeoPackage está aberto em outro programa**: feche o outro programa e tente de novo.
+- **O arquivo passa de 100 MB** ou **A leitura passou de 5 minutos**: divida o arquivo em partes menores.
+- **Os lugares aparecem no lugar errado**: quase sempre o sistema de coordenadas está errado. Confira em qual sistema o arquivo está.
+- **Este mapa não tem mais detalhe**: afaste a vista ou adicione um mapa de maior resolução.
+- **Parte deste mapa não carregou**: falta de internet ou o servidor do mapa está fora. Tente de novo mais tarde.
+- **Sem internet**: os mapas, o relevo e a busca por nome precisam da internet. Ainda não é possível usar o programa com mapas guardados no computador. Buscar por coordenadas continua funcionando.
+- **A busca não respondeu** ou **Nada encontrado**: confira a conexão, ou tente outro nome.
+- **Não consigo atualizar**: a mensagem **Esta cópia não veio do Git** indica que a pasta do programa não foi baixada pelo Git. Veja **Atualizações**.
+- **Bloqueado: rede local**: o mapa ou o dado ligado usa um endereço da sua rede. Veja **Rede local**.
+- **Um dado ligado mostra erro**: o conteúdo anterior continua no globo. Tente **Atualizar**.
+- **A tela parou de responder**: o programa volta à tela inicial e avisa. O que já foi salvo continua no arquivo do projeto.
