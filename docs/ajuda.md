@@ -16,7 +16,7 @@ Ao abrir o programa, aparece a **tela inicial**. Ela tem a lista de **Recentes**
 
 Um projeto aberto mostra estas partes:
 
-- **Barra de menus**, no alto: Arquivo, Adicionar, Ver, Ferramentas e Ajuda. Quase tudo o que o programa faz está ali.
+- **Barra de menus**, no alto: Arquivo, Editar, Adicionar, Ver, Ferramentas e Ajuda. Quase tudo o que o programa faz está ali.
 - **Nome do projeto** e o aviso **Salvo**, que mostra se as mudanças já foram gravadas. O botão **← Projetos** volta à tela inicial.
 - **Painel lateral**, à esquerda, com três partes: **Buscar**, **Lugares** e **Mapas**. Ele pode ser escondido.
 - **Globo**, no centro. É ali que você navega e desenha.
@@ -90,7 +90,16 @@ O globo gira, aproxima e inclina com o mouse. A barra de baixo mostra as coorden
 
 Um clique com o botão direito, sem arrastar, abre o menu descrito em **Menu do botão direito**.
 
-Girar e arrastar o globo ainda só funcionam com o mouse. Para apontar para o norte, inclinar e aproximar ou afastar, há botões e atalhos.
+### Pelo teclado
+
+Clique no globo, ou use a tecla Tab, para dar foco a ele. Depois:
+
+- **Setas**: movem a vista.
+- **Shift com as setas**: giram e inclinam a vista.
+- **+** e **−**, ou **PageUp** e **PageDown**: aproximam e afastam.
+- **Shift+F10**: abre o menu do botão direito no centro da tela.
+
+Essas teclas são fixas e não podem ser trocadas.
 
 ### Botões do canto
 
@@ -119,8 +128,10 @@ Ao buscar um lugar, ao clicar no nome de um lugar na lista ou ao clicar no nome 
 
 O campo **Lugar ou coordenadas** fica no alto do painel lateral. Digite e aperte **Enter**, ou clique em **Ir**.
 
-- **Coordenadas**: digite latitude e longitude. Formatos aceitos: `-23.55, -46.63`, `-23.55 -46.63`, `-23,55 -46,63` e `-23,55; -46,63`. Também aceitos, com graus, minutos e segundos (segundos opcionais) e o hemisfério no fim de cada parte: `23° 33' 41,0" S, 46° 39' 21,2" O` e `23° 33,683' S, 46° 39,353' O`. As letras N, S, L, O, E e W valem, em maiúsculas ou minúsculas. Nos minutos e segundos, também valem as aspas curvas e os apóstrofos comuns. A latitude vai até 90 e a longitude até 180. O programa vai direto ao ponto, sem usar a internet. Tudo o que o programa copia pode ser colado na busca. Qualquer texto que não seja reconhecido como coordenada é tratado como nome e vai para a busca do OpenStreetMap.
+- **Coordenadas**: digite latitude e longitude. Formatos aceitos: `-23.55, -46.63`, `-23.55 -46.63`, `-23,55 -46,63` e `-23,55; -46,63`. Também aceitos, com graus, minutos e segundos (segundos opcionais) e o hemisfério no fim de cada parte: `23° 33' 41,0" S, 46° 39' 21,2" O` e `23° 33,683' S, 46° 39,353' O`. As letras N, S, L, O, E e W valem, em maiúsculas ou minúsculas. Nos minutos e segundos, também valem as aspas curvas e os apóstrofos comuns. A latitude vai até 90 e a longitude até 180. O programa vai direto ao ponto, sem usar a internet. Tudo o que o programa copia pode ser colado na busca. Um texto que não é coordenada vai para a busca de lugares, exceto os só com números (veja abaixo).
 - **Nome de lugar ou endereço**: o programa consulta o Nominatim, um serviço de busca de nomes e endereços do OpenStreetMap. Só o texto digitado é enviado. Os resultados aparecem em uma lista de até 6 itens. Se houver um único resultado, o globo vai direto até ele.
+
+Um texto só com números que não são coordenadas mostra o aviso **Não reconheci esses números. Para coordenadas, escreva a latitude e a longitude, como -23,55 -46,63. Para um CEP, escreva os 8 números, como 01310-100.** e não vai para a busca. A exceção é o CEP, com traço ou com 8 dígitos seguidos: ele segue para a busca de lugares.
 
 Mensagens comuns: **Nada encontrado. Tente outro nome.** aparece quando a busca não acha nada. **A busca não respondeu. Confira sua conexão.** aparece quando não há internet. Para fechar a lista de resultados, aperte **Esc**.
 
@@ -163,7 +174,7 @@ Lugares que vieram de um arquivo importado entram no projeto como cópia. Eles p
 
 Use os botões **Marcador**, **Caminho** e **Polígono** da barra de ferramentas, ou o menu **Adicionar**.
 
-- **Marcador**: um clique no ponto desejado. Pronto.
+- **Marcador**: um clique no ponto desejado. Pronto. Na ficha do lugar, você escolhe um ícone entre 12 opções. O ícone aparece no globo, mas ainda não vai para os arquivos KML e KMZ exportados.
 - **Caminho**: clique em cada ponto da linha. São necessários pelo menos 2 pontos.
 - **Polígono**: clique em cada canto da área. São necessários pelo menos 3 pontos. O programa fecha a forma sozinho.
 
@@ -416,10 +427,16 @@ Regras:
 
 - Um atalho não dispara enquanto você digita em um campo, nem com uma janela aberta, nem dentro de um menu. A exceção é **Salvar agora**: ele funciona mesmo com o cursor em um campo ou com uma janela aberta, desde que o atalho use Ctrl ou Alt. A tecla **F1** abre a Documentação mesmo com o cursor em um campo, mas não com outra janela aberta.
 - Se a combinação já é usada por outra ação, o programa recusa e mostra o nome da ação que a usa. Troque antes aquele atalho, ou escolha outra combinação.
-- Algumas combinações são recusadas porque são do sistema ou dos campos de texto. Exemplos: Tab, Esc, Enter, Backspace, Delete, as setas, Ctrl+C, Ctrl+V, Ctrl+X, Ctrl+A, Ctrl+Z e Alt+F4. Combinações com Ctrl+Alt também são recusadas, porque esse conjunto é usado para digitar símbolos.
-- Enquanto desenha, **Enter** conclui, **Esc** cancela e **Backspace** apaga o último ponto. Essas três teclas são fixas. Nos menus, as setas andam pelas opções, e **Esc** fecha o menu ou a janela.
+- Algumas combinações são recusadas porque são do sistema ou dos campos de texto. Exemplos: Tab, Esc, Enter, Backspace, Delete, as setas, Ctrl+C, Ctrl+V, Ctrl+X, Ctrl+A, Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z, Shift+F10 e Alt+F4. Combinações com Ctrl+Alt também são recusadas, porque esse conjunto é usado para digitar símbolos.
+- Enquanto desenha, **Enter** conclui, **Esc** cancela e **Backspace** apaga o último ponto. Essas três teclas são fixas. As teclas do globo (setas, + e −, PageUp, PageDown, Shift+F10) e o desfazer e refazer (Ctrl+Z e Ctrl+Y) também são fixas; veja **Desfazer e refazer**. Nos menus, as setas andam pelas opções, e **Esc** fecha o menu ou a janela.
 
-Girar e arrastar o globo ainda não se fazem pelo teclado; use o mouse. Norte, inclinar, aproximar e afastar têm atalho.
+O globo também se move pelo teclado, como descrito em **Navegar no globo**. Norte, inclinar, aproximar e afastar têm atalho e podem ser trocados.
+
+## Desfazer e refazer
+
+**Ctrl+Z** desfaz a última mudança, e **Ctrl+Y** ou **Ctrl+Shift+Z** refaz. São até 100 passos, só nesta sessão do projeto: ao fechar o projeto, o histórico some. A posição da câmera não entra no desfazer. O menu **Editar** mostra os mesmos comandos, com o nome da ação que será desfeita.
+
+Em um campo de texto, Ctrl+Z e Ctrl+Y valem para o texto. Durante um desenho, Ctrl+Z tira o último ponto. No menu **Editar**, esse item aparece como **Desfazer: último ponto**. Com uma ferramenta de desenho ligada, desfazer só tira pontos e nunca mexe no projeto. Com uma janela aberta, o desfazer não muda nada por baixo dela.
 
 ## Menu do botão direito
 
@@ -466,7 +483,7 @@ O projeto fica no lugar do computador que você escolheu. O programa não envia 
 - **Catálogo de mapas**: só ao apertar **Buscar** ou Enter, em qualquer seção da janela, o texto digitado vai para o NextGIS QMS (qms.nextgis.com). Ao escolher um mapa da lista, os dados dele são pedidos ao catálogo. Se for um serviço WMS, o programa também pede ao servidor do mapa a lista de camadas. Ao colar o endereço de um mapa comum, o servidor só é contatado depois que você adiciona o mapa.
 - **Mapas**: os servidores de cada mapa que você escolheu, inclusive os adicionados pelo catálogo e pelos favoritos, recebem os pedidos das imagens. Entre os mapas prontos, estão o satélite da NASA, o OpenStreetMap e o OpenTopoMap. Escolher um mapa do catálogo também consulta o nome do servidor dele no DNS, o serviço que converte nomes em endereços de rede. Como em qualquer site, eles veem o endereço de rede do seu computador. Em um serviço WMS, a lista de mapas é pedida ao servidor ao clicar em **Ver mapas do serviço**, e as imagens são pedidas quando o mapa aparece no globo.
 - **Relevo**: quando o relevo está ligado, o programa baixa os dados de altura do Terrain Tiles, hospedado pela Amazon.
-- **Busca por nome**: o texto digitado vai para o Nominatim, um serviço de busca de nomes e endereços do OpenStreetMap. Só as coordenadas em um dos formatos aceitos, listados em **Buscar**, não saem do computador. Qualquer outro texto é tratado como nome e sai.
+- **Busca por nome**: o texto digitado vai para o Nominatim, um serviço de busca de nomes e endereços do OpenStreetMap. Só as coordenadas em um dos formatos aceitos, listados em **Buscar**, não saem do computador. Qualquer outro texto, inclusive um CEP, sai para a busca de lugares. Um texto só com números que não é coordenada não sai.
 - **Copiar endereço**, no menu do botão direito: as coordenadas do ponto vão para o Nominatim, do OpenStreetMap, só quando você escolhe essa opção.
 - **Frase da tela inicial**: o programa pede uma página do Wikiquote (pt.wikiquote.org), no máximo uma vez por semana para cada autor. Para desligar, use a opção **Mostrar uma frase ao abrir**, nas configurações.
 - **Atualizações**: na versão pelo código, o programa consulta o repositório de onde a pasta foi baixada. Na versão instalada, ao abrir (se a opção estiver ligada), o programa só consulta `api.github.com` para ver se há versão nova. O instalador de `github.com` é baixado apenas quando você clica em **Baixar e reiniciar**.

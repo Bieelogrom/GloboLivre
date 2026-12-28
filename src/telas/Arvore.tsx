@@ -1,5 +1,5 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { descendentes, formatarContagem, type Lugar, type Pasta, type Posicao } from '../comum/projeto';
+import { descendentes, formatarContagem, nomeEmFrase, type Lugar, type Pasta, type Posicao } from '../comum/projeto';
 import { Icone } from './Icone';
 
 const MAX_LINHAS = 300;
@@ -57,6 +57,12 @@ const Lista = memo(function Lista({ pastas, lugares, acoes, comando = null }: Pr
   };
   const pega = (id: string) => acoes.mover && { draggable: true, onDragStart: (e: DragEvent) => { e.stopPropagation(); e.dataTransfer.setData('application/x-globolivre', id); } };
 
+  // Em dados ligados (só leitura), a própria fonte pode mandar ocultar itens: aí as caixas mostram o estado, sem deixar mudar.
+  const fonteOculta = useMemo(() => !acoes.mostrarLugar && [...pastas, ...lugares].some((x) => !x.visivel), [pastas, lugares, acoes]);
+  const estadoDaFonte = (nome: string, visivel: boolean) => (
+    <input type="checkbox" checked={visivel} disabled title={visivel ? 'Mostrado pela fonte' : 'Oculto pela fonte'} aria-label={`${nome}: ${visivel ? 'mostrado' : 'oculto'} pela fonte`} />
+  );
+
   const nivel = (pai: string | null) => {
     const g = porPai.get(pai);
     if (!g) return null;
@@ -72,10 +78,11 @@ const Lista = memo(function Lista({ pastas, lugares, acoes, comando = null }: Pr
                 <button className="seta" aria-expanded={aberta} aria-label={`${aberta ? 'Fechar' : 'Abrir'} pasta ${p.nome}`}
                   onClick={() => setEstado((s) => { const n = new Set(s.trocadas); if (!n.delete(p.id)) n.add(p.id); return { ...s, trocadas: n }; })}>{aberta ? '▾' : '▸'}</button>
                 {acoes.mostrarPasta && <input type="checkbox" checked={p.visivel} aria-label={`Mostrar pasta ${p.nome}`} onChange={(e) => acoes.mostrarPasta!(p, e.target.checked)} />}
+                {fonteOculta && estadoDaFonte(p.nome, p.visivel)}
                 <button className="ir" title="Ver tudo que está na pasta" onClick={() => {
                   const ids = descendentes(pastas, p.id);
                   acoes.ir(lugares.filter((l) => l.pasta && ids.has(l.pasta)).flatMap((l) => l.pontos));
-                }}><Icone nome="pasta" /><span>{p.nome}</span></button>
+                }}><Icone nome="pasta" /><span>{nomeEmFrase(p.nome)}</span></button>
                 {acoes.editarPasta && <button className="icone" aria-label={`Editar pasta ${p.nome}`} title="Editar pasta" onClick={() => acoes.editarPasta!(p)}><Icone nome="editar" /></button>}
               </div>
               {aberta && nivel(p.id)}
@@ -86,8 +93,9 @@ const Lista = memo(function Lista({ pastas, lugares, acoes, comando = null }: Pr
           <li key={l.id} {...pega(l.id)}>
             <div className={pastas.length ? 'linha recuo' : 'linha'}>
               {acoes.mostrarLugar && <input type="checkbox" checked={l.visivel} aria-label={`Mostrar ${l.nome}`} onChange={(e) => acoes.mostrarLugar!(l, e.target.checked)} />}
+              {fonteOculta && estadoDaFonte(l.nome, l.visivel)}
               <button className="ir" title="Ir até o lugar" onClick={() => acoes.ir(l.pontos)}>
-                <span className={escura(l.cor) ? 'cor clara' : 'cor'} style={{ color: l.cor }}><Icone nome={l.tipo} /></span><span>{l.nome}</span>
+                <span className={escura(l.cor) ? 'cor clara' : 'cor'} style={{ color: l.cor }}><Icone nome={l.tipo} /></span><span>{nomeEmFrase(l.nome)}</span>
               </button>
               <button className="icone" aria-label={`${acoes.mostrarLugar ? 'Editar' : 'Ver'} ${l.nome}`} title={acoes.mostrarLugar ? 'Editar' : 'Ver informações'} onClick={() => acoes.abrirLugar(l)}><Icone nome={acoes.mostrarLugar ? 'editar' : 'info'} /></button>
             </div>

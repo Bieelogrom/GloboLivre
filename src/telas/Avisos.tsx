@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, mensagem } from '../api';
 import { semSegredo, temSegredo } from '../comum/enderecos';
-import type { Ligacao } from '../comum/projeto';
+import { enderecoEmFrase, nomeEmFrase, type Ligacao } from '../comum/projeto';
 
 /** Diálogo que já abre com o foco na opção segura. */
 function useAviso() {
@@ -29,7 +29,7 @@ export function RedeLocal({ enderecos, aoPermitir, aoBloquear, aoCancelar }: { e
       <form onSubmit={(e) => e.preventDefault()}>
         <h2>Este projeto quer acessar a sua rede</h2>
         <p>Ele tem endereços de aparelhos da sua rede local, como outro computador ou um servidor da casa ou do trabalho. Isso é normal se você mesmo criou o projeto ou confia em quem o enviou.</p>
-        <ul className="enderecos">{enderecos.map((u) => <li key={u}>{semSegredo(u)}</li>)}</ul>
+        <ul className="enderecos">{enderecos.map((u) => <li key={u}>{enderecoEmFrase(semSegredo(u))}</li>)}</ul>
         <p className="nota">Se abrir sem acessar, o que depende desses endereços fica de fora desta vez. Nada é apagado do projeto.</p>
         <p className="erro" role="alert">{erro}</p>
         <div className="acoes">
@@ -49,7 +49,7 @@ export function ExportarComSegredo({ ligacoes, aoExportar, aoFechar }: { ligacoe
       <form onSubmit={(e) => e.preventDefault()}>
         <h2>{ligacoes.length > 1 ? 'Alguns links deste projeto contêm uma senha ou chave' : 'Um link deste projeto contém uma senha ou chave'}</h2>
         <p>Os lugares exportados levam junto os links dos dados ligados. Quem receber o arquivo poderá usar a sua senha ou chave.</p>
-        <ul className="enderecos">{ligacoes.map((l) => <li key={l.id}><strong>{l.nome}</strong><br />{semSegredo(l.url)}</li>)}</ul>
+        <ul className="enderecos">{ligacoes.map((l) => <li key={l.id}><strong>{nomeEmFrase(l.nome)}</strong><br />{enderecoEmFrase(semSegredo(l.url))}</li>)}</ul>
         <p className="nota">Sem esses links, o arquivo sai com os seus lugares e sem estes dados ligados. O projeto não muda.</p>
         <div className="acoes">
           <button type="button" className="esquerda" onClick={aoFechar}>Cancelar</button>

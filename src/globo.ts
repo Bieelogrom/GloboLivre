@@ -1,9 +1,10 @@
 import {
   BoundingSphere, Cartesian2, Cartesian3, Cartographic, CesiumWidget, Color, Credit, CreditDisplay, EllipsoidTerrainProvider, Entity,
-  HeadingPitchRange, HeightReference, ImageryLayer, LabelGraphics, LabelStyle, Math as CMath, PolygonHierarchy, Rectangle, ScreenSpaceEventHandler, ScreenSpaceEventType,
+  HeadingPitchRange, HeightReference, ImageryLayer, LabelGraphics, LabelStyle, Math as CMath, Matrix4, PolygonHierarchy, Rectangle, ScreenSpaceEventHandler, ScreenSpaceEventType, Transforms,
   UrlTemplateImageryProvider, VerticalOrigin,
 } from 'cesium';
 import { creditoDe, doCatalogo } from './comum/catalogo';
+import { ICONES_MARCADOR } from './comum/icones-marcador';
 import { semAntipodas } from './comum/medidas';
 import { mesmaVista, type Camera, type Lugar, type Mapa, type Posicao } from './comum/projeto';
 import { alturaDoChao, criarRelevo, relevoDisponivel } from './relevo';
@@ -30,15 +31,21 @@ const mesmoDesenho = (a: Lugar, b: Lugar) => {
 const SEMPRE_A_FRENTE = 1_200_000;
 
 const alfinetes = new Map<string, HTMLCanvasElement>();
-function alfinete(cor: string) {
-  let c = alfinetes.get(cor);
+function alfinete(cor: string, id = 'padrao') {
+  const chave = `${cor} ${id}`;
+  let c = alfinetes.get(chave);
   if (!c) {
     c = Object.assign(document.createElement('canvas'), { width: 60, height: 80 });
     const g = c.getContext('2d')!;
     g.lineWidth = 5; g.strokeStyle = '#2B0F3A'; g.fillStyle = cor;
     g.beginPath(); g.arc(30, 29, 25, Math.PI * 0.85, Math.PI * 0.15); g.lineTo(30, 77); g.closePath(); g.fill(); g.stroke();
-    g.fillStyle = '#FFF3DC'; g.beginPath(); g.arc(30, 29, 10, 0, 7); g.fill();
-    alfinetes.set(cor, c);
+    const icone = id === 'padrao' ? undefined : ICONES_MARCADOR.find((i) => i.id === id);
+    g.fillStyle = '#FFF3DC'; g.beginPath(); g.arc(30, 29, icone ? 19 : 10, 0, 7); g.fill();
+    if (icone) { // sempre ameixa sobre creme, para valer em qualquer cor de alfinete
+      g.translate(16, 15); g.scale(28 / 24, 28 / 24);
+      g.fillStyle = '#2B0F3A'; g.fill(new Path2D(icone.caminho), 'evenodd');
+    }
+    alfinetes.set(chave, c);
   }
   return c;
 }
@@ -144,7 +151,7 @@ export class GloboVivo {
     };
   }
 
-  private pedirMenu(e: PointerEvent, antes: Element | null) {
+  private pedirMenu(e: { offsetX: number; offsetY: number; clientX: number; clientY: number }, antes: Element | null) {
     const tela = new Cartesian2(e.offsetX, e.offsetY);
     const id = (this.widget.scene.pick(tela) as { id?: unknown } | undefined)?.id;
     const lugar = id instanceof Entity ? this.desenhados.get(id.id) : undefined;
@@ -273,6 +280,55 @@ export class GloboVivo {
       this.redesenharPorUmTempo();
     };
     void tentar();
+  }
+
+  /** Desloca a vista pelo teclado: `frente` e `direita` em passos, na direção em que a tela está virada. */
+  andar(frente: number, direita: number) {
+    const { scene, camera } = this.widget;
+    camera.cancelFlight();
+    this.voo++;
+    const altura = camera.positionCartographic.height;
+    const angulo = Math.min(0.3, (altura * 0.12) / scene.globe.ellipsoid.maximumRadius);
+    const lado = Cartesian3.clone(camera.rightWC);
+    const adiante = Cartesian3.normalize(Cartesian3.cross(camera.positionWC, lado, new Cartesian3()), new Cartesian3());
+    // Girar em volta do centro da Terra mantém a altura e a inclinação.
+    if (frente) camera.rotate(lado, frente * angulo);
+    if (direita) camera.rotate(adiante, -direita * angulo);
+    scene.requestRender();
+  }
+
+  /** Gira (graus) e inclina (graus; positivo levanta o olhar) em volta do centro da tela, na hora. */
+  girar(giro: number, inclinar: number) {
+    const { scene, camera, canvas } = this.widget;
+    camera.cancelFlight();
+    this.voo++;
+    const raio = camera.getPickRay(new Cartesian2(canvas.clientWidth / 2, canvas.clientHeight / 2));
+    const centro = raio && scene.globe.pick(raio, scene);
+    let { heading, pitch } = camera;
+    if (centro) {
+      // Os ângulos valem em relação ao chão do centro da tela. Do alto, os da câmera são outros (a Terra é curva), e
+      // somar a eles faria a inclinação parar em poucos graus.
+      const local = Matrix4.inverseTransformation(Transforms.eastNorthUpToFixedFrame(centro), new Matrix4());
+      const d = Matrix4.multiplyByPointAsVector(local, camera.directionWC, new Cartesian3());
+      const c = Matrix4.multiplyByPointAsVector(local, camera.upWC, new Cartesian3());
+      pitch = Math.asin(CMath.clamp(d.z, -1, 1));
+      // Olhando reto para baixo, o rumo é o do alto da tela.
+      heading = Math.abs(d.z) < 0.999 ? Math.atan2(d.x, d.y) : Math.atan2(c.x, c.y);
+    }
+    const direcao = heading + CMath.toRadians(giro);
+    const inclinacao = CMath.clamp(pitch + CMath.toRadians(inclinar), CMath.toRadians(-89.9), CMath.toRadians(-5)); // em -90 o motor perde o rumo
+    if (centro) {
+      camera.lookAt(centro, new HeadingPitchRange(direcao, inclinacao, Cartesian3.distance(camera.positionWC, centro)));
+      camera.lookAtTransform(Matrix4.IDENTITY);
+    } else camera.setView({ orientation: { heading: direcao, pitch: inclinacao, roll: 0 } });
+    scene.requestRender();
+  }
+
+  /** O menu do botão direito pelo teclado, para o ponto do centro da tela. */
+  menuNoCentro(antes: Element | null) {
+    const { canvas } = this.widget;
+    const r = canvas.getBoundingClientRect(), x = canvas.clientWidth / 2, y = canvas.clientHeight / 2;
+    this.pedirMenu({ offsetX: x, offsetY: y, clientX: r.left + x, clientY: r.top + y }, antes);
   }
 
   zoom(fator: number) {
@@ -427,7 +483,7 @@ export class GloboVivo {
     if (l.tipo === 'ponto') return {
       ...comum, position: Cartesian3.fromDegrees(...l.pontos[0]),
       billboard: {
-        image: alfinete(l.cor), scale: 0.5, verticalOrigin: VerticalOrigin.BOTTOM,
+        image: alfinete(l.cor, l.icone), scale: 0.5, verticalOrigin: VerticalOrigin.BOTTOM,
         heightReference: HeightReference.CLAMP_TO_GROUND, disableDepthTestDistance: SEMPRE_A_FRENTE,
       },
     };

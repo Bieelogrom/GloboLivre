@@ -1,0 +1,19 @@
+{
+ "id": 103,
+ "type": "tms",
+ "name": "Mosaico Regional Fictício",
+ "desc": "Amostra com um endereço dentro de outro.",
+ "epsg": 3857,
+ "cumulative_status": "works",
+ "url": "https://recorte.example.org/tiles/{z}/{x}/{y}.png?url=https%3A%2F%2Farquivos.example.org%2Fmosaico%2Fv1%2Fvisual.tif",
+ "y_origin_top": true,
+ "z_min": 0,
+ "z_max": 18,
+ "license_name": "Licença Exemplo 1.0",
+ "license_url": "https://licencas.example.org/exemplo-1.0",
+ "copyright_text": "",
+ "terms_of_use_url": null,
+ "extent": "SRID=4326;POLYGON ((-10 30, -10 44, 5 44, 5 30, -10 30))",
+ "boundary": null,
+ "submitter_name": "pessoa-exemplo"
+}

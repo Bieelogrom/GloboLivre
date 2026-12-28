@@ -8,11 +8,13 @@ import { copiar } from '../comum/copiar';
 import { medir } from '../comum/medidas';
 import {
   mesmaVista,
-  coordenadasParaCopiar, descendentes, MAX_LIGACOES, escondidos, formatarAltura, formatarArea, formatarCoordenadas, formatarDistancia, lerAltura, MINIMO,
+  coordenadasParaCopiar, descendentes, nomeEmFrase, MAX_LIGACOES, escondidos, formatarAltura, formatarArea, formatarCoordenadas, formatarDistancia, lerAltura, MINIMO,
   type CopiaCoordenadas, type Ligacao, type Lugar, type Mapa, type Pasta, type Posicao, type Projeto, type TipoLugar,
 } from '../comum/projeto';
 import { escreverKml, paraBytes, paraKmz, type Conteudo } from '../comum/dados';
 import { semSegredo, temSegredo } from '../comum/enderecos';
+import { Historico, type Passo } from './historico';
+import { ICONES_MARCADOR } from '../comum/icones-marcador';
 import { GloboVivo, type PedidoDeMenu, type Ponto } from '../globo';
 import { importarArquivo, importarUrl, SistemaDesconhecido } from '../importar';
 import { useLigacoes } from '../ligacoes';
@@ -112,6 +114,7 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
   const [pasta, setPasta] = useState<Pasta | null>(null);
   const [ligacao, setLigacao] = useState<Ligacao | null>(null);
   const [adicionando, setAdicionando] = useState(false);
+  const [focoNoGlobo, setFocoNoGlobo] = useState(false);
   const [documentacao, setDocumentacao] = useState(false);
   const [lendo, setLendo] = useState<AbortController | null>(null);
   // Importação parada à espera do sistema de coordenadas; `repetir` lê os mesmos dados de novo.
@@ -148,11 +151,33 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
   const visiveis = useRef(noGlobo);
   useEffect(() => { visiveis.current = noGlobo; });
 
-  const mudar = useCallback((p: Partial<Projeto>) => {
+  const [historico] = useState(() => new Historico());
+  // Muda a cada desfazer ou refazer, para os campos que guardam o próprio texto serem refeitos.
+  const [voltas, setVoltas] = useState(0);
+  const aplicar = useCallback((p: Partial<Projeto>) => {
     atual.current = { ...atual.current, ...p };
     setProjeto(atual.current);
     agendar();
   }, [agendar]);
+  /** `junta`: mudanças seguidas com a mesma marca contam como um passo só no desfazer. */
+  const mudar = useCallback((p: Partial<Projeto>, junta?: string) => {
+    const passo = historico.registrar(atual.current, p, junta);
+    aplicar(p);
+    return passo;
+  }, [historico, aplicar]);
+  /** "Desfazer" do aviso: se o passo dele ainda é o último, volta pelo histórico (e Ctrl+Y refaz); senão, mexe só naquele item. */
+  const desfazerDoAviso = (passo: Passo | undefined, soDoItem: () => void) => () => {
+    if (passo && historico.proximoDesfazer === passo) voltar(false);
+    else { soDoItem(); setAviso(null); }
+  };
+  function voltar(refazer: boolean) {
+    const passo = refazer ? historico.refazer() : historico.desfazer();
+    if (!passo) return;
+    aplicar(refazer ? passo.depois : passo.antes);
+    setVoltas((n) => n + 1);
+    // Troca o aviso que estiver na tela: o "Desfazer" dele agiria sobre algo que já mudou.
+    setAviso({ texto: `${refazer ? 'Refeito' : 'Desfeito'}: ${passo.descricao}.` });
+  }
 
   const usar = (f: Ferramenta | null) => { setFerramenta(f); setPontos([]); };
   function concluir(lista = pontos) {
@@ -226,6 +251,21 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
     const t = setTimeout(() => setCopiado(null), 8000);
     return () => clearTimeout(t);
   }, [copiado]);
+  // Ctrl+Z e Ctrl+Y são fixos. Em um campo de texto, valem para o texto; com janela aberta, nada muda por baixo dela.
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      const letra = e.key.toLowerCase();
+      if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || e.altKey || (letra !== 'z' && letra !== 'y')) return;
+      if ((e.target as HTMLElement).closest('input:not([type=checkbox], [type=radio], [type=range]), textarea, [contenteditable]') || document.querySelector('dialog[open], .menu-globo')) return;
+      e.preventDefault();
+      const refazer = letra === 'y' || e.shiftKey;
+      // Durante um desenho, desfazer tira o último ponto.
+      if (ferramenta) { if (!refazer) setPontos(pontos.slice(0, -1)); return; }
+      voltar(refazer);
+    };
+    addEventListener('keydown', tecla);
+    return () => removeEventListener('keydown', tecla);
+  });
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (!ferramenta || (e.target as HTMLElement).closest('input, select, textarea, button, dialog')) return;
@@ -260,7 +300,8 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
     } catch (e) { setAviso({ texto: mensagem(e) }); }
   }
 
-  const mudarMapa = (id: string, p: Partial<Mapa>) => mudar({ mapas: projeto.mapas.map((m) => (m.id === id ? { ...m, ...p } : m)) });
+  const mudarMapa = (id: string, p: Partial<Mapa>, junta?: string) => mudar({ mapas: projeto.mapas.map((m) => (m.id === id ? { ...m, ...p } : m)) }, junta);
+  const fimDoGesto = () => historico.fechar();
   const mover = (i: number, passo: number) => {
     const m = [...projeto.mapas];
     [m[i], m[i + passo]] = [m[i + passo], m[i]];
@@ -268,21 +309,22 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
   };
   function guardar(l: Lugar) {
     const lista = atual.current.lugares;
-    mudar({ lugares: lista.some((x) => x.id === l.id) ? lista.map((x) => (x.id === l.id ? l : x)) : [...lista, l] });
+    const passo = mudar({ lugares: lista.some((x) => x.id === l.id) ? lista.map((x) => (x.id === l.id ? l : x)) : [...lista, l] });
     setEditando(null);
+    return passo;
   }
   function remover(l: Lugar) {
     const i = atual.current.lugares.findIndex((x) => x.id === l.id);
-    mudar({ lugares: atual.current.lugares.filter((x) => x.id !== l.id) });
+    const passo = mudar({ lugares: atual.current.lugares.filter((x) => x.id !== l.id) });
     setEditando(null);
-    setAviso({ texto: `“${l.nome}” foi removido.`, desfazer: () => { mudar({ lugares: atual.current.lugares.toSpliced(i, 0, l) }); setAviso(null); } });
+    setAviso({ texto: `“${nomeEmFrase(l.nome)}” foi removido.`, desfazer: desfazerDoAviso(passo, () => mudar({ lugares: atual.current.lugares.toSpliced(i, 0, l) })) });
   }
   const ir = (p: Posicao[]) => { void globo.current?.voarPara(p); };
   /** Um mapa que só cobre uma região pode ficar fora da vista, e pareceria não funcionar. */
   function adicionarMapa(m: Mapa, area?: [number, number, number, number] | null) {
     mudar({ mapas: [m, ...atual.current.mapas] });
     if (!area || !globo.current || naVista(area, globo.current.camera())) return;
-    setAviso({ texto: `“${m.nome}” foi adicionado, mas fica fora do que você está vendo.`, fixo: true, mapa: { id: m.id, area },
+    setAviso({ texto: `“${nomeEmFrase(m.nome)}” foi adicionado, mas fica fora do que você está vendo.`, fixo: true, mapa: { id: m.id, area },
       ir: () => { globo.current?.voarParaArea(area); setAviso(null); } });
   }
   function guardarPasta(p: Pasta) {
@@ -296,13 +338,12 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
     const ids = descendentes(pastas, p.id);
     const dentro = (l: Lugar) => l.pasta !== null && ids.has(l.pasta);
     const [saemP, saemL] = [pastas.filter((x) => ids.has(x.id)), lugares.filter(dentro)];
-    mudar({ pastas: pastas.filter((x) => !ids.has(x.id)), lugares: lugares.filter((l) => !dentro(l)) });
+    const passo = mudar({ pastas: pastas.filter((x) => !ids.has(x.id)), lugares: lugares.filter((l) => !dentro(l)) });
     setPasta(null);
-    setAviso({ texto: `A pasta “${p.nome}” foi removida.`, desfazer: () => {
+    setAviso({ texto: `A pasta “${nomeEmFrase(p.nome)}” foi removida.`, desfazer: desfazerDoAviso(passo, () => {
       const existe = new Set(atual.current.pastas.map((x) => x.id));
       mudar({ pastas: [...atual.current.pastas, ...saemP.map((x) => (x.id === p.id && x.pai && !existe.has(x.pai) ? { ...x, pai: null } : x))], lugares: [...atual.current.lugares, ...saemL] });
-      setAviso(null);
-    } });
+    }) });
   }
   function moverPara(id: string, destino: string | null) {
     const { pastas, lugares } = atual.current;
@@ -316,9 +357,9 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
     setLigacao(null);
   }
   function removerLigacao(l: Ligacao) {
-    mudar({ ligacoes: atual.current.ligacoes.filter((x) => x.id !== l.id) });
+    const passo = mudar({ ligacoes: atual.current.ligacoes.filter((x) => x.id !== l.id) });
     setLigacao(null);
-    setAviso({ texto: `“${l.nome}” foi removido.`, desfazer: () => { guardarLigacao(l); setAviso(null); } });
+    setAviso({ texto: `“${nomeEmFrase(l.nome)}” foi removido.`, desfazer: desfazerDoAviso(passo, () => guardarLigacao(l)) });
   }
 
   /** Põe o conteúdo lido em uma pasta nova, com opção de desfazer. */
@@ -336,19 +377,18 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
       if (!c.lugares.length) throw new Error(['Nenhum lugar foi encontrado nesses dados.', ...c.avisos].join(' '));
       const raiz: Pasta = { id: crypto.randomUUID(), nome: c.nome.slice(0, 120), pai: null, visivel: true };
       const novas = [raiz, ...c.pastas.map((p) => ({ ...p, pai: p.pai ?? raiz.id }))];
-      mudar({ pastas: [...atual.current.pastas, ...novas], lugares: [...atual.current.lugares, ...c.lugares.map((l) => ({ ...l, pasta: l.pasta ?? raiz.id }))] });
+      const passo = mudar({ pastas: [...atual.current.pastas, ...novas], lugares: [...atual.current.lugares, ...c.lugares.map((l) => ({ ...l, pasta: l.pasta ?? raiz.id }))] });
       ir(c.lugares.flatMap((l) => l.pontos));
       setAviso({
-        texto: `${plural(c.lugares.length)} em “${raiz.nome}”.${c.avisos.length ? ` Não mostrado: ${c.avisos.join('; ')}.` : ''}`, fixo: c.avisos.length > 0,
-        desfazer: () => {
+        texto: `${plural(c.lugares.length)} em “${nomeEmFrase(raiz.nome)}”.${c.avisos.length ? ` Não mostrado: ${c.avisos.join('; ')}.` : ''}`, fixo: c.avisos.length > 0,
+        desfazer: desfazerDoAviso(passo, () => {
           // Só sai o que veio nesta importação; o que a pessoa moveu para dentro dela sobe para o primeiro nível.
           const pastas = new Set(novas.map((p) => p.id)), lugares = new Set(c.lugares.map((l) => l.id));
           mudar({
             pastas: atual.current.pastas.filter((p) => !pastas.has(p.id)).map((p) => (p.pai && pastas.has(p.pai) ? { ...p, pai: null } : p)),
             lugares: atual.current.lugares.filter((l) => !lugares.has(l.id)).map((l) => (l.pasta && pastas.has(l.pasta) ? { ...l, pasta: null } : l)),
           });
-          setAviso(null);
-        },
+        }),
       });
     } catch (e) {
       if (controle.signal.aborted) return;
@@ -388,10 +428,10 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
     // Só o que mudou é trocado, e o resto do que a pessoa fizer depois continua ao desfazer.
     const por = (valor: boolean) => {
       const em = <T extends { id: string; visivel: boolean }>(l: T[], quais: Set<string>) => l.map((x) => (quais.has(x.id) ? { ...x, visivel: valor } : x));
-      mudar({ lugares: em(atual.current.lugares, trocados.lugares), pastas: em(atual.current.pastas, trocados.pastas), ligacoes: em(atual.current.ligacoes, trocados.ligacoes) });
+      return mudar({ lugares: em(atual.current.lugares, trocados.lugares), pastas: em(atual.current.pastas, trocados.pastas), ligacoes: em(atual.current.ligacoes, trocados.ligacoes) });
     };
-    por(sim);
-    setAviso({ texto: sim ? 'Todos os lugares foram marcados.' : 'Todos os lugares foram desmarcados.', desfazer: () => { por(!sim); setAviso(null); } });
+    const passo = por(sim);
+    setAviso({ texto: sim ? 'Todos os lugares foram marcados.' : 'Todos os lugares foram desmarcados.', desfazer: desfazerDoAviso(passo, () => por(!sim)) });
   }
   function abrirPastas(abrir: boolean) {
     setPainel(true);
@@ -410,6 +450,9 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
   const tudo = [...projeto.lugares, ...projeto.pastas, ...projeto.ligacoes.filter((l) => !barrados.has(l.id))];
   const marcados = tudo.filter((x) => x.visivel).length;
   const todosMarcados = tudo.length > 0 && marcados === tudo.length;
+  // Itens que um dado ligado manda ocultar não são da pessoa: marcar todos não os mostra, e a caixa diz que falta algo.
+  const ocultosPelaFonte = (id: string) => { const c = estados[id]?.conteudo; return !!c && [...c.pastas, ...c.lugares].some((x) => !x.visivel); };
+  const faltaPelaFonte = projeto.ligacoes.some((l) => l.visivel && !barrados.has(l.id) && ocultosPelaFonte(l.id));
   const temPastas = projeto.pastas.length > 0 || Object.values(estados).some((e) => !!e?.conteudo?.pastas.length);
 
   /** `avisar` monta o recado mostrado depois de copiar; `falhou` é o que aparece junto do botão Copiar. */
@@ -438,11 +481,8 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
     const sobre: ItemGlobo[] = meu ? ['-',
       { nome: 'Editar', acao: () => setEditando(meu) },
       { nome: 'Ocultar', acao: () => {
-        guardar({ ...meu, visivel: false });
-        setAviso({ texto: `“${meu.nome}” foi ocultado.`, desfazer: () => {
-          mudar({ lugares: atual.current.lugares.map((l) => (l.id === meu.id ? { ...l, visivel: true } : l)) });
-          setAviso(null);
-        } });
+        const passo = guardar({ ...meu, visivel: false });
+        setAviso({ texto: `“${nomeEmFrase(meu.nome)}” foi ocultado.`, desfazer: desfazerDoAviso(passo, () => mudar({ lugares: atual.current.lugares.map((l) => (l.id === meu.id ? { ...l, visivel: true } : l)) })) });
       } },
       { nome: 'Remover', acao: () => remover(meu) }] : [];
     return [
@@ -463,6 +503,20 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
     setMenu(null);
   };
 
+  /** Com o foco no globo: setas movem, Shift com as setas gira e inclina, + e - aproximam, Shift+F10 abre o menu. */
+  function teclaNoGlobo(e: React.KeyboardEvent) {
+    const g = globo.current;
+    if (!g || e.ctrlKey || e.altKey || e.metaKey) return;
+    const seta = ({ ArrowUp: [1, 0], ArrowDown: [-1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] } as Record<string, [number, number]>)[e.key];
+    if (seta) { if (e.shiftKey) g.girar(seta[1] * 10, seta[0] * 10); else g.andar(...seta); }
+    else if (e.key === '+' || e.key === '=' || e.key === 'PageUp') g.zoom(0.7);
+    else if (e.key === '-' || e.key === '_' || e.key === 'PageDown') g.zoom(1.4);
+    else if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') g.menuNoCentro(alvo.current);
+    else return;
+    e.preventDefault();
+    setFocoNoGlobo(true);
+  }
+
   const salvarAgora = () => void agora().catch(() => {});
   const alternar = (f: Ferramenta) => usar(ferramenta === f ? null : f);
   useAtalhos(config.atalhos, {
@@ -478,6 +532,9 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
       { nome: 'Salvar agora', atalho: tecla('salvar'), acao: salvarAgora }, { nome: 'Exportar imagem…', acao: () => void foto() }, '-',
       { nome: 'Abrir arquivo de dados…', acao: () => void importarDoComputador() }, { nome: 'Exportar lugares em KML…', acao: () => pedirExportacao('kml') }, { nome: 'Exportar lugares em KMZ…', acao: () => pedirExportacao('kmz') }, '-',
       { nome: 'Voltar aos projetos', acao: () => void sair() }] },
+    { nome: 'Editar', itens: [
+      { nome: ferramenta ? (pontos.length ? 'Desfazer: último ponto' : 'Desfazer') : historico.proximoDesfazer ? `Desfazer: ${historico.proximoDesfazer.descricao}` : 'Desfazer', atalho: 'Ctrl+Z', desativado: ferramenta ? !pontos.length : !historico.proximoDesfazer, acao: () => (ferramenta ? setPontos(pontos.slice(0, -1)) : voltar(false)) },
+      { nome: !ferramenta && historico.proximoRefazer ? `Refazer: ${historico.proximoRefazer.descricao}` : 'Refazer', atalho: 'Ctrl+Y', desativado: !!ferramenta || !historico.proximoRefazer, acao: () => voltar(true) }] },
     { nome: 'Adicionar', itens: [
       { nome: 'Novo marcador', atalho: tecla('marcador'), acao: () => usar('ponto') }, { nome: 'Novo caminho', atalho: tecla('caminho'), acao: () => usar('caminho') }, { nome: 'Novo polígono', atalho: tecla('poligono'), acao: () => usar('poligono') }, '-',
       { nome: 'Dados de arquivo ou endereço…', atalho: tecla('adicionarDados'), acao: () => setAdicionando(true) }, { nome: 'Pasta de lugares…', acao: novaPasta },
@@ -517,9 +574,9 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
         <summary>Lugares</summary>
         {!projeto.lugares.length && !projeto.pastas.length && !projeto.ligacoes.length && <p className="vazio">Desenhe com Marcador, Caminho ou Polígono, ou adicione um arquivo de dados (KML, Shapefile, GeoPackage e outros).</p>}
         {tudo.length > 0 && <div className={projeto.pastas.length ? 'linha todos recuo' : 'linha todos'}>
-          <label className="marcar">
-            <input type="checkbox" name="todos" checked={todosMarcados} aria-label="Marcar todos os lugares"
-              ref={(e) => { if (e) e.indeterminate = marcados > 0 && !todosMarcados; }} onChange={() => marcarTodos(!todosMarcados)} />
+          <label className="marcar" title={faltaPelaFonte ? 'Há itens ocultos pela fonte ligada' : undefined}>
+            <input type="checkbox" name="todos" checked={todosMarcados && !faltaPelaFonte} aria-label={faltaPelaFonte ? 'Marcar todos os lugares (há itens ocultos pela fonte ligada)' : 'Marcar todos os lugares'}
+              ref={(e) => { if (e) e.indeterminate = marcados > 0 && (!todosMarcados || faltaPelaFonte); }} onChange={() => marcarTodos(!todosMarcados)} />
             Todos
           </label>
           {temPastas && <>
@@ -538,12 +595,13 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
             <div className="ligacao" key={l.id}>
               <div className="linha">
                 <input type="checkbox" checked={l.visivel} disabled={barrada} aria-label={`Mostrar ${l.nome}`} onChange={(ev) => guardarLigacao({ ...l, visivel: ev.target.checked })} />
-                <button className="ir" title={semSegredo(l.url)} onClick={() => ir(e?.conteudo?.lugares.flatMap((x) => x.pontos) ?? [])}><Icone nome="dados" /><span>{l.nome}</span></button>
+                <button className="ir" title={semSegredo(l.url)} onClick={() => ir(e?.conteudo?.lugares.flatMap((x) => x.pontos) ?? [])}><Icone nome="dados" /><span>{nomeEmFrase(l.nome)}</span></button>
                 <button className="icone" disabled={barrada || e?.carregando} aria-label={`Atualizar ${l.nome}`} title="Atualizar" onClick={() => void atualizar(l)}><Icone nome="atualizar" /></button>
                 <button className="icone" aria-label={`Editar ${l.nome}`} title="Editar" onClick={() => setLigacao(l)}><Icone nome="editar" /></button>
               </div>
               {(barrada || naRede.has(l.url)) && <p className="nota">Bloqueado: rede local</p>}
               <p className={e?.erro ? 'erro' : 'nota'} role="status">{e?.carregando ? 'Baixando…' : e?.erro || (e?.conteudo ? `${plural(e.conteudo.lugares.length)}, às ${new Date(e.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : '')}</p>
+              {ocultosPelaFonte(l.id) && <p className="nota">Há itens ocultos pela própria fonte.</p>}
               {!!e?.conteudo?.avisos.length && <p className="nota">Não mostrado: {e.conteudo.avisos.join('; ')}.</p>}
               {l.visivel && e?.conteudo && <Arvore comando={comandoPastas} pastas={e.conteudo.pastas} lugares={e.conteudo.lugares} acoes={{ ir, abrirLugar: setVendo }} />}
             </div>
@@ -559,11 +617,11 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
             <li key={m.id}>
               <label className="marcar">
                 <input type="checkbox" checked={m.visivel} disabled={barrados.has(m.id)} onChange={(e) => mudarMapa(m.id, { visivel: e.target.checked })} />
-                <span>{m.nome}</span>
+                <span>{nomeEmFrase(m.nome)}</span>
               </label>
               <div className="acoes">
                 <input type="range" min="0" max="1" step="0.05" value={m.alfa} disabled={barrados.has(m.id)} aria-label={`Opacidade de ${m.nome}`} title="Opacidade"
-                  onChange={(e) => mudarMapa(m.id, { alfa: Number(e.target.value) })} />
+                  onChange={(e) => mudarMapa(m.id, { alfa: Number(e.target.value) }, `alfa:${m.id}`)} onPointerUp={fimDoGesto} onKeyUp={fimDoGesto} onBlur={fimDoGesto} />
                 <button disabled={i === 0} aria-label={`Subir ${m.nome}`} title="Subir" onClick={() => mover(i, -1)}>↑</button>
                 <button disabled={i === projeto.mapas.length - 1} aria-label={`Descer ${m.nome}`} title="Descer" onClick={() => mover(i, 1)}>↓</button>
                 <button aria-label={`Remover ${m.nome}`} title="Remover" onClick={() => mudar({ mapas: projeto.mapas.filter((x) => x.id !== m.id) })}>×</button>
@@ -591,7 +649,11 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
           <button className="direita" aria-label="Configurações" title="Configurações do projeto" onClick={() => configuracoes.current?.showModal()}><Icone nome="ajustes" /></button>
         </div>
         <div className="vista">
-        <div className="cena" ref={alvo} />
+        <div className="cena" ref={alvo} tabIndex={0} role="application" aria-label="Globo. Setas movem; Shift com setas gira e inclina; mais e menos aproximam e afastam; Shift+F10 abre o menu."
+          onKeyDown={teclaNoGlobo} onPointerDown={() => { alvo.current?.focus({ preventScroll: true }); setFocoNoGlobo(false); }}
+          onFocus={() => setFocoNoGlobo(!!alvo.current?.matches(':focus-visible'))} onBlur={() => setFocoNoGlobo(false)} />
+        {/* Por cima do desenho do globo, que cobriria o contorno da própria área. */}
+        {focoNoGlobo && <div className="foco-do-globo" aria-hidden="true" style={{ position: 'absolute', inset: 0, border: '3px solid var(--sol)', pointerEvents: 'none' }} />}
 
         {ferramenta && (
           <div className="desenho" role="status">
@@ -633,14 +695,14 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
         <span className="direita">Altitude da câmera: {formatarAltura(vista.altura, projeto.unidades)}</span>
       </footer>
 
-      {menu && <MenuGlobo key={`${menu.x} ${menu.y} ${menu.lat}`} x={menu.x} y={menu.y} titulo={noGlobo.find((l) => l.id === menu.lugar)?.nome}
+      {menu && <MenuGlobo key={`${menu.x} ${menu.y} ${menu.lat}`} x={menu.x} y={menu.y} titulo={nomeEmFrase(noGlobo.find((l) => l.id === menu.lugar)?.nome ?? '')}
         itens={itensDoMenu(menu)} aoFechar={fecharMenu} />}
 
       <dialog ref={configuracoes} aria-label="Configurações do projeto">
-        <form method="dialog">
+        <form method="dialog" key={voltas} onBlur={fimDoGesto}>
           <h2>Configurações do projeto</h2>
           <label>Nome
-            <input defaultValue={projeto.nome} maxLength={120} onChange={(e) => { if (e.target.value.trim()) mudar({ nome: e.target.value }); }} />
+            <input defaultValue={projeto.nome} maxLength={120} onChange={(e) => { if (e.target.value.trim()) mudar({ nome: e.target.value }, 'nome'); }} />
           </label>
           <Opcoes valores={projeto} mudar={mudar} />
           <div className="acoes"><button className="esquerda" onClick={aoConfigurar}>Configurações do programa</button><button className="principal">Concluir</button></div>
@@ -728,6 +790,14 @@ function EditarLugar({ lugar, projeto, novo, leitura = false, aoGuardar, aoRemov
         <fieldset className="cores"><legend>Cor</legend>
           {[...new Set([...CORES, lugar.cor])].map((c) => <input key={c} type="radio" name="cor" aria-label={c} value={c} checked={l.cor === c} style={{ background: c }} onChange={() => setL({ ...l, cor: c })} />)}
         </fieldset>
+        {l.tipo === 'ponto' && <fieldset className="icones" aria-describedby="nome-icone"><legend>Ícone</legend>
+          <div>{ICONES_MARCADOR.map((i) => <label key={i.id} title={i.nome}>
+            <input type="radio" name="icone" value={i.id} aria-label={i.nome} checked={(l.icone ?? 'padrao') === i.id}
+              onChange={() => setL(({ icone: _, ...resto }) => (i.id === 'padrao' ? resto : { ...resto, icone: i.id }))} />
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={i.caminho} /></svg>
+          </label>)}</div>
+          <p className="nota" id="nome-icone">Escolhido: {ICONES_MARCADOR.find((i) => i.id === (l.icone ?? 'padrao'))!.nome}</p>
+        </fieldset>}
         {l.tipo === 'poligono' && <label>Altura em {unidade} (opcional)
           <input name="altura" value={altura} inputMode="decimal" placeholder="Sem altura" aria-invalid={!!erroAltura} onChange={(e) => { setAltura(e.target.value); setErroAltura(''); }} />
         </label>}

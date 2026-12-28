@@ -18,6 +18,7 @@
 
 <p align="center">
   <a href="#a-ideia">A ideia</a> ·
+  <a href="#veja-o-programa">Fotos</a> ·
   <a href="#primeira-versão">Primeira versão</a> ·
   <a href="#estado-do-projeto">Estado</a> ·
   <a href="#como-contribuir">Contribuir</a> ·
@@ -32,6 +33,11 @@
 O GloboLivre será um globo 3D para computador, livre e de código aberto, em que **você escolhe os mapas**. Cole a URL
 de um mapa da web e ele aparece no globo, como nos plugins de mapas do QGIS. Depois é só explorar, desenhar, medir e
 salvar tudo em um projeto.
+
+<p align="center">
+  <img src="img/uso/globo.jpg" alt="Globo 3D mostrando o Rio de Janeiro visto de cima, com relevo e imagem de satélite, pastas de lugares, marcadores com ícones e um caminho sobre a orla de Copacabana." width="900">
+  <br><sub>O Rio de Janeiro visto de cima: relevo, satélite, pastas de lugares, marcadores e um caminho.</sub>
+</p>
 
 > [!NOTE]
 > O projeto está no **começo do desenvolvimento**. Já dá para rodar pelo código. O instalador para Windows está pronto.
@@ -60,6 +66,18 @@ Veja a [lista completa, com prioridades](docs/funcionalidades.md).
 
 Para ver fotos de satélite, siga o guia de [mapas para importar](docs/mapas.md).
 
+## Veja o programa
+
+<table>
+  <tr>
+    <td align="center" valign="top"><img src="img/uso/predios.jpg" alt="Prédios em 3D, em vermelho, verde, amarelo e azul, sobre o mapa de ruas do OpenStreetMap no tema escuro." width="380"><br><sub>Prédios em 3D sobre o mapa de ruas, no tema escuro.</sub></td>
+    <td align="center" valign="top"><img src="img/uso/catalogo.jpg" alt="Janela Adicionar mapa com a busca por sentinel, mostrando o detalhe de um mapa com fonte, licença e o botão Adicionar ao projeto." width="380"><br><sub>Catálogo de mapas da web, com fonte e licença.</sub></td>
+    <td align="center" valign="top"><img src="img/uso/inicio.jpg" alt="Tela inicial, com o bloco de Novidades, a lista de projetos recentes e o formulário Novo projeto." width="380"><br><sub>Tela inicial de projetos.</sub></td>
+  </tr>
+</table>
+
+Créditos das imagens: satélite da NASA (EOSDIS GIBS), © colaboradores do OpenStreetMap e catálogo NextGIS QMS.
+
 ## Estado do projeto
 
 - [x] Lista de funcionalidades
@@ -81,6 +99,7 @@ Para ver fotos de satélite, siga o guia de [mapas para importar](docs/mapas.md)
 - [x] Formatos de coordenadas e endereços configuráveis
 - [x] Documentação dentro do programa, pelo menu Ajuda e pela tecla F1, e bloco Novidades na tela inicial
 - [x] Catálogo de mapas da web, com favoritos e detalhes de fonte e licença (catálogo: NextGIS QMS)
+- [x] Globo pelo teclado, desfazer e refazer (até 100 passos) e ícone do marcador (12 opções; ainda não vai para KML e KMZ)
 - [x] Menu do botão direito no globo, tamanho da fonte, atalhos configuráveis, marcar e desmarcar lugares, e abrir e fechar pastas
 - [x] Instalador para Windows, testado em um Windows limpo (falta testar a atualização por uma publicação de verdade)
 
@@ -102,6 +121,8 @@ No Windows, também dá para abrir com dois cliques em `GloboLivre.cmd`, que ins
 Na versão pelo código, para atualizar use **Configurações → Procurar atualizações**. Isso exige ter baixado o projeto com `git clone`; mudanças suas nunca são sobrescritas. Na versão instalada, a atualização vem das publicações no GitHub, com conferência do arquivo baixado.
 
 Para testar: `npm test` (regras do projeto) e `npm run test:tela` (abre o programa e usa as telas).
+
+Para refazer as fotos de `img/uso`, rode `npm run build` e depois `node ferramentas/fotos.mjs`.
 
 ## Para quem publica
 

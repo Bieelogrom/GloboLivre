@@ -5,8 +5,15 @@
 ### Novo
 
 - Relatar um problema abre no navegador o formulário do projeto, com a versão do programa já preenchida.
-- Um WMS da NASA colado por endereço volta a mostrar as imagens no globo.
+- Globo pelo teclado: setas movem a vista, Shift com as setas gira e inclina, + e − aproximam e afastam.
+- Desfazer e refazer com Ctrl+Z e Ctrl+Y, até 100 passos nesta sessão do projeto.
+- Ícone para cada marcador, com 12 opções. O ícone ainda não vai para KML e KMZ. Atenção: salvar um projeto com ícones pela versão 0.2.1 apaga esses ícones. Para esses projetos, use a versão 0.3.0.
 - Catálogo de mapas da web: em **Adicionar mapa**, busque mapas por nome ou lugar, veja a fonte, a licença e a situação de cada um, e guarde favoritos (até 100). Catálogo: NextGIS QMS.
+
+### Corrigido
+
+- Um WMS da NASA colado por endereço mostrava erro e agora traz as imagens no globo.
+- A posição da câmera e o aviso de "fora da vista" às vezes demoravam a atualizar.
 
 ## 0.2.1 - 2026-12-27
 

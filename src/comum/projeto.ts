@@ -1,4 +1,5 @@
-// Formato do projeto, usado pela janela e pelo processo principal. Sem dependências.
+// Formato do projeto, usado pela janela e pelo processo principal. Sem dependências de fora.
+import { ICONES_MARCADOR } from './icones-marcador.ts';
 export const EXTENSAO = 'globolivre';
 export const VERSAO = 2; // 2: pastas, dados ligados, furos e atributos
 
@@ -17,6 +18,8 @@ export interface Lugar {
   pasta: string | null; furos?: Posicao[][]; atributos?: Record<string, string>;
   /** Altura em metros: o polígono é erguido a partir do chão, como um prédio. */
   altura?: number;
+  /** Desenho dentro do alfinete (icones-marcador.ts). Sem o campo, o padrão. */
+  icone?: string;
 }
 /** Limites de um lugar e do projeto. A importação e a tela aplicam os mesmos, para salvar e reabrir dar igual. */
 export const MAX_ATRIBUTOS = 200;
@@ -82,6 +85,21 @@ function indiceDeFilhos(pastas: Pasta[]) {
   }
   return filhos;
 }
+
+/**
+ * Nome vindo de arquivo, posto no meio de uma frase: sem os comandos de direção (que inverteriam o resto da frase) e,
+ * quando há escrita da direita para a esquerda, isolado do texto em volta.
+ */
+export function nomeEmFrase(nome: string): string {
+  const limpo = nome.replace(/[\u202a-\u202e\u2066-\u2069]/g, '');
+  return /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc\u200f]/.test(limpo) ? `\u2068${limpo}\u2069` : limpo;
+}
+
+/** No endereço, os comandos de direção aparecem codificados: tirar mudaria o endereço que a pessoa confere. */
+export const enderecoEmFrase = (url: string) => url.replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, encodeURIComponent);
+
+/** O padrão não é gravado, e o que não está na lista é ignorado. */
+const iconeValido = (v: unknown): v is string => v !== 'padrao' && ICONES_MARCADOR.some((i) => i.id === v);
 
 /** A pasta e todas as que estão dentro dela. */
 export function descendentes(pastas: Pasta[], id: string): Set<string> {
@@ -178,6 +196,7 @@ export function lerProjeto(dados: unknown): Projeto {
       cor: typeof l.cor === 'string' && /^#[0-9a-f]{6}$/i.test(l.cor) ? l.cor : '#FF5230', visivel: l.visivel !== false,
       pasta: typeof l.pasta === 'string' && idsPastas.has(l.pasta) ? l.pasta : null,
       ...(tipo === 'poligono' && alturaValida(l.altura) && { altura: l.altura }),
+      ...(tipo === 'ponto' && iconeValido(l.icone) && { icone: l.icone }),
       ...(furos.length && { furos }), ...(atributos.length && { atributos: Object.fromEntries(atributos) as Record<string, string> }),
     };
   });

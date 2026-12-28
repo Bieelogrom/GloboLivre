@@ -28,6 +28,7 @@ export function Atalhos({ atalhos, mudar }: { atalhos: Personalizados; mudar(p: 
     <details>
       <summary>Ver e trocar atalhos</summary>
       <p className="nota">Clique no atalho e aperte a nova combinação. Esc cancela.</p>
+      <p className="nota">Fixos: Ctrl+Z desfaz e Ctrl+Y refaz. Com o globo em foco (clique nele ou chegue com Tab): as setas movem, Shift com as setas gira e inclina, + e − aproximam e afastam, Shift+F10 abre o menu do ponto no centro.</p>
       <ul className="atalhos">
         {ATALHOS.map(({ id, nome }) => (
           <li key={id} data-id={id}>

@@ -60,9 +60,9 @@ input { accent-color: var(--coral); }
 
 .globo { height: 100%; display: grid; grid-template: auto minmax(0, 1fr) auto / auto minmax(0, 1fr); color: var(--creme); }
 .globo > header, .globo > footer { grid-column: 1 / -1; background: var(--ameixa); display: flex; align-items: center; gap: 10px; padding: 0 8px; }
-.globo h1 { font-size: calc(14px * var(--f)); margin-left: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }
-.globo header > button { padding: 5px 11px; font-size: calc(14px * var(--f)); } .globo header > button:hover { background: var(--ameixa-claro); }
-.icone { display: grid; place-items: center; padding: 7px; } .estado { font-size: calc(13px * var(--f)); opacity: .85; white-space: nowrap; } .estado.erro { color: var(--sol); opacity: 1; }
+.globo h1 { font-size: calc(14px * var(--f)); margin-left: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; min-width: 3em; }
+.globo header > button { flex: none; white-space: nowrap; padding: 5px 11px; font-size: calc(14px * var(--f)); } .globo header > button:hover { background: var(--ameixa-claro); }
+.icone { display: grid; place-items: center; padding: 7px; } .estado { font-size: calc(13px * var(--f)); opacity: .85; white-space: nowrap; } .estado.erro { color: var(--sol); opacity: 1; white-space: normal; min-width: 6em; }
 .globo > header { min-height: calc(38px * var(--f)); } .globo > footer { min-height: calc(28px * var(--f)); flex-wrap: wrap; row-gap: 0; }
 .direita { margin-left: auto; } .globo > footer { font-size: calc(13px * var(--f)); font-variant-numeric: tabular-nums; gap: 26px; padding: 0 12px; white-space: nowrap; }
 .menu { display: flex; } .menu > div { position: relative; } .menu [data-grupo] { padding: 5px 11px; font-weight: 500; font-size: calc(14px * var(--f)); border-radius: 7px; }
@@ -230,3 +230,23 @@ dialog .acoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 
   .cat-voltar { display: block; }
 }
 .cat-duas[hidden] { display: none; } .cat-contagem { padding: 0 8px; } .cat-contagem:empty { margin-top: -8px; }
+/* Escolha do ícone do marcador, na janela do lugar. */
+.icones > div { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.icones label { position: relative; place-items: center; place-content: center; min-height: calc(40px * var(--f)); border: 1px solid var(--borda); border-radius: 9px; background: var(--campo); cursor: pointer; }
+.icones label:hover { background: var(--realce); }
+.icones label:has(:checked) { background: var(--coral); border-color: var(--texto); box-shadow: inset 0 0 0 2px var(--texto); color: var(--ameixa); }
+.icones label:has(:focus-visible) { outline: 3px solid var(--foco); outline-offset: 2px; }
+.icones input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.icones svg { width: calc(22px * var(--f)); height: calc(22px * var(--f)); fill: currentColor; fill-rule: evenodd; pointer-events: none; }
+.icones .nota { margin-top: 6px; }
+/* Janelas com formulário: os botões ficam no pé, à vista, e o conteúdo rola por trás.
+   O recuo de rolagem faz o campo que recebe o foco parar acima deles. */
+dialog:has(> form > .acoes) { scroll-padding-bottom: calc(84px * var(--f)); }
+dialog > form > .acoes { position: sticky; bottom: -24px; z-index: 1; margin: 0 -24px -24px; padding: 12px 24px 16px; background: var(--fundo); border-top: 1px solid var(--linha); }
+/* Contorno do globo quando o teclado está nele. */
+.foco-do-globo { position: absolute; inset: 0; border: 3px solid var(--sol); pointer-events: none; }
+
+/* Adicionar dados: a escolha do arquivo tem aparência de botão. */
+.prontos { display: grid; gap: 8px; margin: 14px 0 20px; }
+.prontos button { background: var(--campo); border: 1px solid var(--linha); text-align: left; }
+.prontos button:hover { border-color: var(--coral); }

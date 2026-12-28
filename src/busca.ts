@@ -15,12 +15,21 @@ function minhaVez(): Promise<void> {
   return fila;
 }
 
+/** Sem nenhuma palavra (as letras de hemisfério soltas não contam). Um CEP com traço é a exceção: segue para a busca. */
+function soNumeros(texto: string): boolean {
+  const t = texto.trim();
+  return /\d/.test(t) && !/^\d{5}-\d{3}$/.test(t) && !/\p{L}/u.test(t.replace(/(?<!\p{L})[NSLOEW](?!\p{L})/giu, '').replace(/º/g, ''));
+}
+
 /** Coordenadas são resolvidas aqui; nomes vão para o Nominatim, no máximo um pedido por segundo e só ao confirmar. */
 export async function buscar(texto: string): Promise<Resultado[]> {
   const c = lerCoordenadas(texto);
   if (c) return [{ nome: texto.trim(), detalhe: 'Coordenadas', ...c }];
+  // Oito dígitos seguidos são um CEP escrito sem o traço, e o serviço só o entende com ele.
+  const pedido = texto.trim().replace(/^(\d{5})(\d{3})$/, '$1-$2');
+  if (soNumeros(pedido)) throw new Error('Não reconheci esses números. Para coordenadas, escreva a latitude e a longitude, como -23,55 -46,63. Para um CEP, escreva os 8 números, como 01310-100.');
   await minhaVez();
-  const q = new URLSearchParams({ format: 'jsonv2', limit: '6', 'accept-language': 'pt-BR', q: texto.trim().slice(0, 200) });
+  const q = new URLSearchParams({ format: 'jsonv2', limit: '6', 'accept-language': 'pt-BR', q: pedido.slice(0, 200) });
   let resposta: Response;
   try { resposta = await fetch(`https://nominatim.openstreetmap.org/search?${q}`, { signal: AbortSignal.timeout(12_000) }); }
   catch { throw new Error('A busca não respondeu. Confira sua conexão.'); }

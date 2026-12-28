@@ -1,0 +1,19 @@
+{
+ "id": 101,
+ "type": "tms",
+ "name": "Relevo Fictício do Mundo",
+ "desc": "Amostra inventada para teste.",
+ "epsg": 3857,
+ "cumulative_status": "works",
+ "url": "https://tiles.example.org/relevo/{z}/{y}/{x}.jpg",
+ "y_origin_top": true,
+ "z_min": 0,
+ "z_max": 13,
+ "license_name": "Licença Exemplo 1.0",
+ "license_url": "https://licencas.example.org/exemplo-1.0",
+ "copyright_text": "Imagens de Cartografia Exemplo",
+ "terms_of_use_url": "https://tiles.example.org/termos",
+ "extent": null,
+ "boundary": null,
+ "submitter_name": "pessoa-exemplo"
+}

@@ -1,0 +1,17 @@
+{
+ "id": 104,
+ "type": "wms",
+ "name": "oficina:camada_ficticia",
+ "desc": "",
+ "epsg": null,
+ "cumulative_status": "works",
+ "url": "https://servico.example.org/geoserver/wms?service=WMS&version=1.3.0&request=GetCapabilities",
+ "license_name": null,
+ "license_url": null,
+ "copyright_text": null,
+ "terms_of_use_url": null,
+ "extent": null,
+ "boundary": null,
+ "submitter_name": "pessoa-exemplo",
+ "layers": "oficina:camada_ficticia"
+}
