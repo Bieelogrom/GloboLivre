@@ -38,6 +38,8 @@ export interface Projeto {
   mapas: Mapa[]; // o primeiro fica por cima
   pastas: Pasta[]; lugares: Lugar[]; ligacoes: Ligacao[];
   relevo: boolean; unidades: Unidades; coordenadas: Coordenadas; camera: Camera;
+  /** Onde o projeto começou, para o botão "Visão padrão". Projetos antigos não têm. */
+  inicio?: Camera;
 }
 export interface Recente { caminho: string; nome: string; aberto: number; existe: boolean }
 /** `locais`: endereços da rede local que vieram no projeto e a pessoa ainda não permitiu. */
@@ -151,6 +153,13 @@ function lerPastas(v: unknown, unico: (v: unknown, padrao: string) => string): P
   return pastas;
 }
 
+const lerCamera = (c: Record<string, unknown>): Camera => ({
+  lon: numero(c.lon, -52, -180, 180), lat: numero(c.lat, -15, -90, 90), altura: numero(c.altura, 12e6, 1, 1e8),
+  direcao: numero(c.direcao, 0, -360, 360), inclinacao: numero(c.inclinacao, -90, -90, 90),
+});
+/** Sem os três números, é melhor ficar sem o campo do que inventar um lugar. */
+const temPosicao = (v: unknown) => !!v && typeof v === 'object' && ['lon', 'lat', 'altura'].every((k) => Number.isFinite((v as Record<string, unknown>)[k]));
+
 /** Confere e normaliza o conteúdo de um arquivo: nada do que vem de fora é usado sem passar por aqui. */
 export function lerProjeto(dados: unknown): Projeto {
   const d = objeto(dados);
@@ -212,10 +221,8 @@ export function lerProjeto(dados: unknown): Projeto {
     relevo: d.relevo === true,
     unidades: opcao(d.unidades, ['metrico', 'imperial', 'nautico'], 'metrico'),
     coordenadas: opcao(d.coordenadas, ['decimal', 'gms', 'gm'], 'decimal'),
-    camera: {
-      lon: numero(c.lon, -52, -180, 180), lat: numero(c.lat, -15, -90, 90), altura: numero(c.altura, 12e6, 1, 1e8),
-      direcao: numero(c.direcao, 0, -360, 360), inclinacao: numero(c.inclinacao, -90, -90, 90),
-    },
+    camera: lerCamera(c),
+    ...(temPosicao(d.inicio) && { inicio: lerCamera(objeto(d.inicio)) }),
   };
 }
 

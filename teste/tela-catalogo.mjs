@@ -23,18 +23,24 @@ const simular = () => a.main.js(`(()=>{
     5:{name:'Exemplo: Serviço WMS',type:'wms',epsg:3857,url:'https://example.org/wms',layers:'fotos',license_name:'ODbL'},
     6:{name:'Exemplo: Página dois',type:'tms',epsg:3857,url:'https://example.org/f/{z}/{x}/{y}.png'},
   };
-  const ficha=(id)=>({id:Number(id),cumulative_status:id==='2'?'failed':'works',...itens[id]});
+  const ficha=(id)=>({id:Number(id),cumulative_status:id==='2'?'failed':'works',...(itens[id]??{name:'Mapa gerado '+id,type:'tms',epsg:3857,url:'https://example.org/g'+id+'/{z}/{x}/{y}.png'})});
   const json=(v)=>new Response(JSON.stringify(v),{status:200});
   net.fetch=async(url,o)=>{
     const u=new URL(url);
     if(u.hostname!=='qms.nextgis.com') return real(url,o);
     pedidos.push(url);
+    if(modo==='lentofalha'){ await new Promise((ok)=>setTimeout(ok,1500)); throw new Error('net::ERR_TIMED_OUT'); }
     if(modo==='offline') throw new Error('net::ERR_INTERNET_DISCONNECTED');
     if(modo==='lento') await new Promise((ok,no)=>{const t=setTimeout(ok,6000);o.signal.addEventListener('abort',()=>{clearTimeout(t);no(new Error('abortado'))})});
     const id=/geoservices\\/(\\d+)\\//.exec(u.pathname)?.[1];
     if(id&&modo==='preso') await new Promise((ok,no)=>{const t=setTimeout(ok,1500);o.signal.addEventListener('abort',()=>{clearTimeout(t);no(new Error('abortado'))})});
     if(id) return modo==='falha'?new Response('x',{status:500}):json(ficha(id));
     const t=u.searchParams.get('search');
+    if(t===null){
+      const tipo=u.searchParams.get('type'), de=Number(u.searchParams.get('offset')), n=Number(u.searchParams.get('limit')), total=tipo==='tms'?1000:114;
+      if(modo==='parcial'&&tipo==='tms'&&de===400) return new Response('x',{status:500});
+      return json({count:total,results:Array.from({length:Math.max(0,Math.min(n,total-de))},(_,i)=>({id:(tipo==='tms'?1000:5000)+de+i,name:'Mapa '+tipo+' '+(de+i+1),type:tipo,cumulative_status:'works'}))});
+    }
     if(t==='nada') return json({count:0,results:[]});
     return json({count:25,results:(u.searchParams.get('offset')==='0'?['1','2','3','4','5']:['6']).map(ficha)});
   };
@@ -94,9 +100,39 @@ try {
   await a.digitar(`${D} [name=busca-mapas]`, 'topografico'); await espera(150); assert.equal((await linhas()).length, 1); await a.digitar(`${D} [name=busca-mapas]`, '');
   await a.clicar('Satélite'); await espera(100); assert.equal((await linhas()).length, 1);
   await a.clicar('Favoritos'); await tem('Nenhum favorito ainda.'); await fotos('2-sem-favoritos');
-  await a.clicar('Catálogo na internet'); await tem('envia só o texto digitado'); await a.clicar('Buscar'); await espera(300);
+  await a.clicar('Buscar'); await espera(300);
   assert.deepEqual(await antes(), [0, 0, 0]);
   console.log('ok  abrir, filtrar e trocar de seção não fazem pedidos; campo vazio não busca');
+
+  // Fechar durante a primeira busca não baixa a lista; resposta que chega com a janela fechada não muda nada.
+  await modo('lento'); await buscar('zzz'); await tem('Procurando no catálogo…'); await tecla('Escape'); await espera(700);
+  assert.equal(await pedidos('limit=200'), 0, 'a lista não é pedida com a janela fechada');
+  await modo('lentofalha'); await abrir(); await tem('Carregando o catálogo…'); await tecla('Escape'); await espera(2500);
+  assert.ok(!(await js(`document.querySelector('${D}').textContent`)).includes('Não foi possível falar'), 'a resposta atrasada é descartada');
+  await modo('offline'); await abrir(); await a.digitar(`${D} [name=busca-mapas]`, '');
+  console.log('ok  janela fechada: nem pedido da lista, nem mudança por resposta atrasada');
+
+  // D-194: abrir a parte do catálogo lista tudo.
+  await modo('offline'); await a.clicar('Catálogo na internet'); await tem('Não foi possível falar com o catálogo. Confira a internet.');
+  assert.ok((await linhas()).some((l) => l.includes('Ruas')), 'sem internet, os guardados aparecem'); await fotos('19-lista-sem-internet');
+  await modo('parcial'); await a.clicar('Tentar de novo'); await tem('A lista veio incompleta: faltam mapas.'); await tem('914 mapas no catálogo.'); await fotos('20-lista-incompleta');
+  await modo('ok'); let ini = Date.now(); await a.clicar('Tentar de novo'); await tem('1.114 mapas no catálogo.');
+  console.log(`    lista na tela em ${Date.now() - ini} ms`); await fotos('21-lista-completa');
+  const marcar = (v) => js(`(async()=>{const t=performance.now();document.querySelector('${D} [name=tipo-mapa][value=${v}]').click();await new Promise(r=>requestAnimationFrame(()=>setTimeout(r)));return Math.round(performance.now()-t)})()`);
+  const tempos = [await marcar('wms')]; await tem('114 mapas no catálogo.'); assert.equal((await linhas()).length, 114);
+  tempos.push(await marcar('tms')); await tem('1.000 mapas no catálogo.'); tempos.push(await marcar('todos')); await tem('1.114 mapas no catálogo.');
+  console.log('    troca de tipo (ms):', tempos);
+  await js(`document.querySelector('${D} [name=mapa-catalogo]').focus()`); ini = Date.now();
+  for (let i = 0; i < 10; i++) await tecla('ArrowDown');
+  assert.match(await foco(), /^INPUT mapa-catalogo/); const desceu = await titulo(); assert.ok(desceu);
+  console.log(`    dez setas em ${Date.now() - ini} ms (com 150 ms de espera cada)`);
+  await js(`document.querySelector('${D} [name=mapa-catalogo]').click()`); await js(`document.querySelector('${D} [name=mapa-catalogo]').focus()`); await tecla('ArrowUp');
+  assert.ok(await js(`(()=>{const e=document.activeElement.closest('label').getBoundingClientRect(),l=document.querySelector('${D} .cat-lista').getBoundingClientRect();return e.top>=l.top-1&&e.bottom<=l.bottom+1})()`), 'a última linha rola para a vista');
+  await a.foto('cat-22-fim-da-lista');
+  const completos = await pedidos('limit=200');
+  await buscar('praia'); await tem('Mostrando 4 mapas'); await a.digitar(`${D} [name=busca-mapas]`, ''); await tem('1.114 mapas no catálogo.');
+  assert.equal(await pedidos('limit=200'), completos, 'a lista não é pedida de novo'); assert.equal(await a.main.js('baixados.length'), 0);
+  console.log('ok  D-194: sem internet, incompleta, completa, tipo, teclado e limpar o campo');
 
   // Teclado em duas colunas.
   await a.clicar('Mapas prontos'); await js(`document.querySelector('${D} [name=mapa-catalogo]').focus()`);
@@ -112,7 +148,7 @@ try {
 
   // Catálogo simulado.
   await abrir(); await modo('lento'); await buscar('vila'); await tem('Procurando no catálogo…'); await fotos('3-procurando');
-  await a.clicar('Cancelar busca'); await tem('aperte Buscar'); assert.ok(!(await no()).includes('Procura cancelada'));
+  await a.clicar('Cancelar busca'); await tem('Aperte Buscar para procurar esse texto'); assert.ok(!(await no()).includes('Procura cancelada'));
   await modo('offline'); await buscar('vila'); await tem('Não foi possível falar com o catálogo. Confira a internet.');
   assert.ok((await linhas()).some((l) => l.includes('★ Ruas')), 'favoritos continuam na lista'); await fotos('4-sem-internet');
   await modo('ok'); await a.clicar('Tentar de novo'); await tem('Mostrando 4 mapas. Escreva mais para afinar.');
@@ -215,6 +251,9 @@ try {
     if ((await a.texto()).includes('fica fora do que você está vendo')) await a.clicar('Ir até o mapa');
     await ate('imagens do mapa real', () => a.main.js(`status.filter(([u,s])=>u.includes(${JSON.stringify(host)})&&s===200).length>3`), 30_000);
     await espera(8000); await a.foto('cat-15-real-globo');
+    await abrir(); await a.digitar(`${D} [name=busca-mapas]`, ''); await a.clicar('Catálogo na internet');
+    await ate('lista real', async () => /[\d.]+ mapas no catálogo\./.test(await no()), 40_000);
+    console.log('    lista real:', (await no()).match(/[\d.]+ mapas no catálogo\./)[0], (await no()).includes('incompleta') ? '(incompleta)' : ''); await a.foto('cat-23-real-completa'); await tecla('Escape');
     console.log('ok  busca real:', novo.nome, host, await a.main.js(`status.filter(([u,s])=>u.includes(${JSON.stringify(host)})&&s===200).length`), 'imagens com resposta 200');
   }
   console.log('erros da tela:', a.tela.erros.slice(0, 5));

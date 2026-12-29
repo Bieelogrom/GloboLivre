@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { api, mensagem } from '../api';
-import { creditoDe, semMaisDetalhe } from '../comum/catalogo';
+import { LOCAIS, creditoDe, semMaisDetalhe } from '../comum/catalogo';
 import { buscar, enderecoDe, type Resultado } from '../busca';
 import { atalhoDe, type IdAtalho } from '../comum/atalhos';
 import { ESCALAS, type Config } from '../comum/config';
@@ -203,13 +203,15 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
 
   const guardarCamera = useCallback((camera: Projeto['camera']) => {
     // Ao abrir, o globo avisa que parou na posição já gravada: isso não é uma mudança.
-    if (mesmaVista(atual.current.camera, camera)) return;
+    // Um globo com defeito pode devolver números sem sentido: vale a última câmera conhecida.
+    if (!Object.values(camera).every(Number.isFinite) || mesmaVista(atual.current.camera, camera)) return;
     atual.current = { ...atual.current, camera };
     agendar();
   }, [agendar]);
   /** O globo só avisa que parou meio segundo depois, ou mais se o relevo ainda ajusta a câmera: ao sair, lê a posição na hora. */
   const gravarAoSair = useCallback(async () => {
-    if (globo.current) guardarCamera(globo.current.camera());
+    // Nada do globo pode impedir a gravação do que está pendente.
+    try { if (globo.current) guardarCamera(globo.current.camera()); } catch (e) { console.warn('Câmera não lida ao gravar:', e); }
     await agora();
   }, [guardarCamera, agora]);
 
@@ -228,6 +230,9 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
         if (meu) setEditando(meu); else setVendo(visiveis.current.find((l) => l.id === id) ?? null);
       },
       menu: setMenu,
+      desenhoFalhou: (situacao) => setAviso({ fixo: true, texto: situacao === 'recuperado'
+        ? 'O desenho do globo falhou e foi refeito. Nada do seu projeto foi perdido.'
+        : 'O globo teve um problema e pode não estar mostrando tudo. Nada do seu projeto foi perdido. Se faltar algo na tela, feche e abra o projeto de novo.' }),
     });
     globo.current = g;
     return () => { globo.current = null; g.destruir(); };
@@ -416,6 +421,8 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
   const area = ferramenta === 'poligono' || (ferramenta === 'medir' && pontos.length > 2);
 
   const norte = () => globo.current?.olhar(0, globo.current.camera().inclinacao);
+  /** Volta ao local inicial do projeto, de cima e com o norte para cima. É câmera: não entra no desfazer. */
+  const visaoPadrao = () => globo.current?.irPara({ ...(atual.current.inicio ?? LOCAIS.brasil!.camera), direcao: 0, inclinacao: -90 });
   const inclinar = () => { const c = globo.current?.camera(); if (c) globo.current!.olhar(c.direcao, c.inclinacao < -80 ? -40 : -89.9); };
   /** Marca ou desmarca tudo de uma vez: lugares, pastas e dados ligados (os bloqueados ficam como estão). */
   function marcarTodos(sim: boolean) {
@@ -541,6 +548,7 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
       { nome: 'Mapa da web…', acao: () => adicionar.current?.showModal() }] },
     { nome: 'Ver', itens: [
       { nome: 'Painel lateral', atalho: tecla('painel'), marcado: painel, acao: () => setPainel(!painel) }, { nome: 'Relevo', marcado: projeto.relevo, acao: () => mudar({ relevo: !projeto.relevo }) }, '-',
+      { nome: 'Visão padrão', acao: visaoPadrao },
       { nome: 'Norte para cima', atalho: tecla('norte'), acao: norte }, { nome: 'Inclinar ou ver de cima', atalho: tecla('inclinar'), acao: inclinar },
       { nome: 'Aproximar', atalho: tecla('aproximar'), acao: () => globo.current?.zoom(0.5) }, { nome: 'Afastar', atalho: tecla('afastar'), acao: () => globo.current?.zoom(2) }, '-',
       { nome: 'Marcar todos os lugares', atalho: tecla('marcarTodos'), acao: () => marcarTodos(true) }, { nome: 'Desmarcar todos os lugares', atalho: tecla('desmarcarTodos'), acao: () => marcarTodos(false) },
@@ -646,7 +654,8 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
             </button>
           ))}
           <button onClick={() => void foto()}><Icone nome="imagem" />Salvar imagem</button>
-          <button className="direita" aria-label="Configurações" title="Configurações do projeto" onClick={() => configuracoes.current?.showModal()}><Icone nome="ajustes" /></button>
+          <button className="direita" aria-label="Configurações do projeto" title="Configurações do projeto" onClick={() => configuracoes.current?.showModal()}><Icone nome="ajustes" />Projeto</button>
+          <button aria-label="Configurações do programa" title={`Configurações do programa (${tecla('configuracoes')})`} onClick={aoConfigurar}><Icone nome="configurarPrograma" />Programa</button>
         </div>
         <div className="vista">
         <div className="cena" ref={alvo} tabIndex={0} role="application" aria-label="Globo. Setas movem; Shift com setas gira e inclina; mais e menos aproximam e afastam; Shift+F10 abre o menu."
@@ -684,6 +693,7 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
           <button aria-label="Inclinar" title="Ver inclinado ou de cima" onClick={inclinar}>3D</button>
           <button aria-label="Aproximar" title="Aproximar" onClick={() => globo.current?.zoom(0.5)}>+</button>
           <button aria-label="Afastar" title="Afastar" onClick={() => globo.current?.zoom(2)}>−</button>
+          <button aria-label="Visão padrão" title="Visão padrão: voltar ao local inicial do projeto" onClick={visaoPadrao}><Icone nome="visaoPadrao" /></button>
         </nav>
         </div>
       </div>
@@ -705,7 +715,7 @@ export default function Globo({ config, inicial, caminho, bloqueados = [], aoSai
             <input defaultValue={projeto.nome} maxLength={120} onChange={(e) => { if (e.target.value.trim()) mudar({ nome: e.target.value }, 'nome'); }} />
           </label>
           <Opcoes valores={projeto} mudar={mudar} />
-          <div className="acoes"><button className="esquerda" onClick={aoConfigurar}>Configurações do programa</button><button className="principal">Concluir</button></div>
+          <div className="acoes"><button className="principal">Concluir</button></div>
         </form>
       </dialog>
       <AdicionarMapa ref={adicionar} mapas={projeto.mapas} aoAdicionar={adicionarMapa} />

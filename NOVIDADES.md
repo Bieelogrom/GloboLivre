@@ -9,9 +9,14 @@
 - Desfazer e refazer com Ctrl+Z e Ctrl+Y, até 100 passos nesta sessão do projeto.
 - Ícone para cada marcador, com 12 opções. O ícone ainda não vai para KML e KMZ. Atenção: salvar um projeto com ícones pela versão 0.2.1 apaga esses ícones. Para esses projetos, use a versão 0.3.0.
 - Catálogo de mapas da web: em **Adicionar mapa**, busque mapas por nome ou lugar, veja a fonte, a licença e a situação de cada um, e guarde favoritos (até 100). Catálogo: NextGIS QMS.
+- A seção Catálogo na internet lista mais de mil mapas, por link e WMS, com filtro por tipo.
+- Botões **Projeto** e **Programa** no topo do projeto, cada um com as suas configurações.
+- **Visão padrão** volta ao local inicial do projeto, com o norte para cima.
+- **Versão atual** aparece ao lado de Procurar atualizações.
 
 ### Corrigido
 
+- Arquivos grandes travavam o globo e faziam o mapa sumir. Com um Shapefile de 4.274 áreas e 544 mil pontos, o globo passou de 68 segundos para cerca de 4 segundos até aparecer, e a memória passou de mais de 6 GB para cerca de 1,3 GB. Isso não garante que qualquer tamanho abra.
 - Um WMS da NASA colado por endereço mostrava erro e agora traz as imagens no globo.
 - A posição da câmera e o aviso de "fora da vista" às vezes demoravam a atualizar.
 

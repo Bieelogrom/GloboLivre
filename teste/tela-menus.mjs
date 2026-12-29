@@ -19,7 +19,8 @@ try {
   const m = (type, x, y, o = {}) => a.tela.c('Input.dispatchMouseEvent', { type, x, y, ...o });
   const direito = async (x, y) => { await m('mouseMoved', x, y); await m('mousePressed', x, y, { button: 'right', buttons: 2, clickCount: 1 }); await m('mouseReleased', x, y, { button: 'right', clickCount: 1 }); await espera(250); };
   const menu = () => a.tela.js(`(()=>{const e=document.querySelector('.menu-globo');if(!e)return null;const r=e.getBoundingClientRect();return {itens:[...e.querySelectorAll('button')].map(b=>b.dataset.nome),foco:document.activeElement.dataset.nome,dentro:r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight,titulo:e.querySelector('p')?.textContent}})()`);
-  const item = (n) => a.tela.js(`(()=>{const b=document.querySelector('.menu-globo [data-nome=${JSON.stringify(n)}]');if(!b)throw Error('sem item ${n}');b.click()})()`, { userGesture: true });
+  // O menu pode demorar mais que a espera fixa com o computador ocupado: aguarda o item antes de clicar.
+  const item = async (n) => { await ate(`item ${n}`, () => a.tela.js(`!!document.querySelector('.menu-globo [data-nome=${JSON.stringify(n)}]')`)); return a.tela.js(`(()=>{const b=document.querySelector('.menu-globo [data-nome=${JSON.stringify(n)}]');if(!b)throw Error('sem item ${n}');b.click()})()`, { userGesture: true }); };
   const tecla = async (key, code, vk, modifiers = 0) => { for (const type of ['rawKeyDown', 'keyUp']) await a.tela.c('Input.dispatchKeyEvent', { type, key, code, modifiers, windowsVirtualKeyCode: vk }); await espera(150); };
   const ctrl = (l, shift = false) => tecla(shift ? l : l.toLowerCase(), `Key${l}`, l.charCodeAt(0), shift ? 10 : 2);
   const existe = (s) => a.tela.js(`!!document.querySelector(${JSON.stringify(s)})`);

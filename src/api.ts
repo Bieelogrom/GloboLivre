@@ -50,6 +50,11 @@ export interface Api {
    * Um WMS por vez: o pedido novo faz o anterior falhar com "Procura cancelada.", que a tela deve ignorar.
    */
   detalharMapa(id: number): Promise<DetalheCatalogo>;
+  /**
+   * Todos os mapas TMS e WMS do catálogo, em ordem alfabética, sem repetidos. Só chamar quando a pessoa abrir o
+   * catálogo. `incompleto`: parte das páginas falhou (chamar de novo tenta outra vez); sem nada, falha com o motivo.
+   */
+  catalogoCompleto(): Promise<{ itens: ItemCatalogo[]; total: number; incompleto: boolean }>;
 }
 declare global { interface Window { globolivre: Api } }
 /** Para um WMS, lê aqui a lista de camadas do serviço (o processo principal não carrega o leitor de XML). */

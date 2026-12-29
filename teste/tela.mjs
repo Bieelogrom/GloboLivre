@@ -87,7 +87,7 @@ try {
   // Espera a câmera parar de verdade antes de guardar a inclinação de referência.
   let inc; await ate('câmera parada', async () => { const agora = JSON.stringify(ler().camera), igual = agora === inc; inc = agora; await espera(900); return igual; }, 20_000); inc = JSON.parse(inc).inclinacao;
   await a.tela.js(`document.querySelector('[aria-label=Inclinar]').click()`); await ate('inclinar muda a câmera', () => Math.abs(ler().camera.inclinacao - inc) > 5); console.log('ok  inclinar');
-  await a.tela.js(`document.querySelector('[aria-label="Configurações"]').click()`); await a.digitar('dialog[open] input', 'Itatiaia'); await a.digitar('dialog[open] [name=unidades]', 'imperial');
+  await a.tela.js(`document.querySelector('[aria-label="Configurações do projeto"]').click()`); await a.digitar('dialog[open] input', 'Itatiaia'); await a.digitar('dialog[open] [name=unidades]', 'imperial');
   await a.clicar('Concluir'); await a.contem('mi'); await ate('nome', () => ler().nome === 'Itatiaia');
   await espera(2500); await a.foto('2-globo');
   await a.tela.js(`document.querySelector('.mapas li input[type=checkbox]').click()`); // fecha com mudança ainda não gravada

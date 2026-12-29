@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld('globolivre', {
     return () => { ipcRenderer.removeListener('barrados', ouvir); };
   },
   procurarMapas: (texto: string, tipo: string, pagina: number) => ipcRenderer.invoke('procurarMapas', texto, tipo, pagina),
+  catalogoCompleto: () => ipcRenderer.invoke('catalogoCompleto'),
   detalharMapa: (id: number) => ipcRenderer.invoke('detalharMapa', id),
   aoFechar: (salvarAgora: () => Promise<void>) => {
     const f = () => salvarAgora().then(

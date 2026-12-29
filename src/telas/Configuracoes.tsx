@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
+import { version } from '../../package.json';
 import { api, mensagem } from '../api';
 import type { Atualizacao, Config, Fonte, Tema } from '../comum/config';
 import { Atalhos } from './Atalhos';
 import { coordenadasParaCopiar } from '../comum/projeto';
 import { CamposFormato, FORMATOS_COPIA } from './Opcoes';
+import { Icone, type NomeIcone } from './Icone';
 
 const TEMAS: [Tema, string][] = [['sistema', 'Igual ao sistema'], ['claro', 'Claro'], ['escuro', 'Escuro']];
 
 const FONTES: [Fonte, string][] = [['pequena', 'Pequena'], ['normal', 'Normal'], ['grande', 'Grande'], ['muito-grande', 'Muito grande']];
 
-const SECOES = ['Aparência', 'Formatos', 'Atalhos de teclado', 'Novos projetos', 'Página inicial', 'Atualizações'];
+// Na mesma ordem dos blocos da janela.
+const SECOES: [string, NomeIcone][] = [['Aparência', 'aparencia'], ['Formatos', 'formatos'], ['Atalhos de teclado', 'teclado'],
+  ['Novos projetos', 'novoProjeto'], ['Página inicial', 'inicio'], ['Atualizações', 'atualizar']];
 
 /** Configurações do programa, válidas para todos os projetos. */
 export function Configuracoes({ config, mudar, aoFechar }: { config: Config; mudar(p: Partial<Config>): void; aoFechar(): void }) {
@@ -43,7 +47,7 @@ export function Configuracoes({ config, mudar, aoFechar }: { config: Config; mud
         <button type="button" className="contorno" onClick={() => ref.current?.close()}>Fechar</button>
       </header>
       <nav ref={indice} aria-label="Seções das configurações">
-        {SECOES.map((nome, i) => <button key={nome} type="button" aria-current={i === atual ? 'true' : undefined} onClick={() => irPara(i)}>{nome}</button>)}
+        {SECOES.map(([nome, icone], i) => <button key={nome} type="button" aria-current={i === atual ? 'true' : undefined} onClick={() => irPara(i)}><Icone nome={icone} />{nome}</button>)}
       </nav>
       <div className="conteudo" ref={conteudo} onScroll={rolou}>
         <fieldset>
@@ -128,9 +132,12 @@ function Atualizacoes() {
         {a.impedimento && <p className="erro">{a.impedimento}</p>}
       </>}
       <p role="status">{recado}</p>
-      {a?.situacao === 'disponivel' && !a.impedimento
-        ? <button className="principal" disabled={ocupado} onClick={() => void tentar('Baixando… O programa vai reiniciar.', api.aplicarAtualizacao)}>Baixar e reiniciar</button>
-        : <button className="contorno" disabled={ocupado} onClick={() => void procurar()}>Procurar atualizações</button>}
+      <div className="procurar">
+        {a?.situacao === 'disponivel' && !a.impedimento
+          ? <button className="principal" disabled={ocupado} onClick={() => void tentar('Baixando… O programa vai reiniciar.', api.aplicarAtualizacao)}>Baixar e reiniciar</button>
+          : <button className="contorno" disabled={ocupado} onClick={() => void procurar()}>Procurar atualizações</button>}
+        <span>Versão atual: {version}</span>
+      </div>
     </div>
   );
 }

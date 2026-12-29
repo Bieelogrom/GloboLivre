@@ -3,14 +3,18 @@
 import { nomeEmFrase, type Projeto } from '../comum/projeto.ts';
 
 export const MAX_PASSOS = 100;
+/** Memória que os passos podem segurar, por estimativa. O passo mais novo fica sempre, qualquer que seja o tamanho. */
+export const MAX_BYTES = 200 * 1024 * 1024;
 const PARTES = ['nome', 'mapas', 'pastas', 'lugares', 'ligacoes', 'relevo', 'unidades', 'coordenadas'] as const;
 
 export interface Passo {
   antes: Partial<Projeto>; depois: Partial<Projeto>; descricao: string;
   /** Mudanças seguidas com a mesma marca (arrastar a opacidade, digitar o nome) viram um passo só. */
   junta?: string;
-  /** O que dava para refazer antes deste passo. */
+  /** O que dava para refazer antes deste passo. Só o passo mais novo guarda. */
   refazer: Passo[];
+  /** Estimativa do que este passo segura sozinho na memória, em bytes. */
+  peso: number;
 }
 
 type Item = { id: string; nome: string; visivel: boolean };
@@ -33,6 +37,28 @@ function comparar(antes: Item[], depois: Item[]): Diferenca {
   return d;
 }
 const vazia = (d: Diferenca) => !d.entraram.length && !d.sairam.length && !d.mudaram.length && !d.ordem;
+
+type Pesado = { pontos?: unknown[]; furos?: unknown[][]; atributos?: Record<string, string>; descricao?: unknown };
+/** O item e o que há dentro dele; com `outro`, só o que os dois não têm em comum. Cerca de 80 bytes por vértice. */
+const bytes = (x: Pesado, outro?: Pesado) => 150
+  + (x.pontos && x.pontos !== outro?.pontos ? x.pontos.length * 80 : 0)
+  + (x.furos && x.furos !== outro?.furos ? x.furos.reduce((s, f) => s + f.length * 80, 0) : 0)
+  + (x.atributos && x.atributos !== outro?.atributos ? Object.entries(x.atributos).reduce((s, [k, v]) => s + 2 * (k.length + v.length) + 32, 0) : 0)
+  + (typeof x.descricao === 'string' && x.descricao !== outro?.descricao ? 2 * x.descricao.length : 0);
+
+/** O que o passo segura e o projeto de hoje pode não ter mais: as listas, o que saiu e a versão antiga do que mudou. */
+function pesar(antes: Partial<Projeto>, depois: Partial<Projeto>): number {
+  let total = 0;
+  for (const k of PARTES) {
+    const a = antes[k], b = depois[k];
+    if (!Array.isArray(a) || !Array.isArray(b)) continue;
+    const d = comparar(a as Item[], b as Item[]);
+    total += 8 * (a.length + b.length);
+    for (const x of d.sairam) total += bytes(x as Pesado);
+    for (const [velho, novo] of d.mudaram) total += bytes(velho as Pesado, novo as Pesado);
+  }
+  return total;
+}
 
 const aspas = (nome: string) => `“${nomeEmFrase(nome.length > 40 ? `${nome.slice(0, 39).trimEnd()}…` : nome)}”`;
 
@@ -87,19 +113,30 @@ export class Historico {
     const de = (o: Partial<Projeto>) => Object.fromEntries(partes.map((k) => [k, o[k]])) as Partial<Projeto>;
     if (junta && this.aberto && topo?.junta === junta) {
       topo.depois = { ...topo.depois, ...de(p) };
-      if (PARTES.some((k) => k in topo.depois && mudou(k, topo.antes, topo.depois))) return topo;
+      if (PARTES.some((k) => k in topo.depois && mudou(k, topo.antes, topo.depois))) {
+        topo.peso = pesar(topo.antes, topo.depois);
+        this.aparar();
+        return topo;
+      }
       // Voltou ao começo no mesmo gesto: não há o que desfazer, e o que dava para refazer continua.
       this.feitos.pop();
       this.desfeitos = topo.refazer;
       this.aberto = false;
       return;
     }
-    const passo: Passo = { antes: de(atual), depois: de(p), descricao: descrever(atual, p, partes), junta, refazer };
+    const passo: Passo = { antes: de(atual), depois: de(p), descricao: descrever(atual, p, partes), junta, refazer, peso: pesar(atual, de(p)) };
+    if (topo) topo.refazer = []; // já não é o mais novo: soltar o que estava preso a ele
     this.feitos.push(passo);
-    if (this.feitos.length > MAX_PASSOS) this.feitos.shift();
+    this.aparar();
     this.aberto = true;
     return passo;
   }
+  /** Esquece os passos mais antigos quando passam do número ou do tamanho. */
+  private aparar() {
+    let total = this.feitos.reduce((s, x) => s + x.peso, 0);
+    while (this.feitos.length > 1 && (this.feitos.length > MAX_PASSOS || total > MAX_BYTES)) total -= this.feitos.shift()!.peso;
+  }
+
   /** Termina o gesto: a próxima mudança é outro passo. */
   fechar(): void { this.aberto = false; }
 

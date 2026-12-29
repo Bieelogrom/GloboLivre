@@ -13,8 +13,8 @@
     "start": "npm run build && electron .",
     "instalador": "node ferramentas/instalador/criar.mjs",
     "instalador:conferir": "node --no-warnings ferramentas/instalador/conferir.mjs",
-    "test": "node --test teste/unidade.test.ts teste/dados.test.ts teste/vetores.test.ts teste/robustez.test.ts teste/protecao.test.ts teste/endereco.test.ts teste/etapa-a.test.ts teste/arvore.test.ts teste/wms.test.ts teste/markdown.test.ts teste/porteiro.test.ts teste/publicacao.test.ts teste/catalogo.test.ts teste/favoritos.test.ts teste/historico.test.ts",
-    "test:tela": "npm run build && node teste/tela.mjs && node teste/tela-dados.mjs && node teste/tela-formatos.mjs && node teste/tela-menus.mjs && node teste/tela-wms.mjs && node teste/tela-catalogo.mjs && node teste/tela-ajuda.mjs && node teste/tela-teclado.mjs"
+    "test": "node --test teste/unidade.test.ts teste/dados.test.ts teste/vetores.test.ts teste/robustez.test.ts teste/protecao.test.ts teste/endereco.test.ts teste/etapa-a.test.ts teste/arvore.test.ts teste/wms.test.ts teste/markdown.test.ts teste/porteiro.test.ts teste/publicacao.test.ts teste/catalogo.test.ts teste/favoritos.test.ts teste/historico.test.ts teste/desenho.test.ts",
+    "test:tela": "npm run build && node teste/tela.mjs && node teste/tela-dados.mjs && node teste/tela-formatos.mjs && node teste/tela-menus.mjs && node teste/tela-wms.mjs && node teste/tela-catalogo.mjs && node teste/tela-ajuda.mjs && node teste/tela-teclado.mjs && node teste/tela-falha.mjs"
   },
   "dependencies": {
     "cesium": "^1.148.1",

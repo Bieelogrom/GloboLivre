@@ -20,7 +20,7 @@ Um projeto aberto mostra estas partes:
 - **Nome do projeto** e o aviso **Salvo**, que mostra se as mudanças já foram gravadas. O botão **← Projetos** volta à tela inicial.
 - **Painel lateral**, à esquerda, com três partes: **Buscar**, **Lugares** e **Mapas**. Ele pode ser escondido.
 - **Globo**, no centro. É ali que você navega e desenha.
-- **Barra de ferramentas**, sobre o globo: mostrar ou ocultar o painel, Marcador, Caminho, Polígono, Medir, Salvar imagem e o ícone de engrenagem, que abre as configurações do projeto.
+- **Barra de ferramentas**, sobre o globo: mostrar ou ocultar o painel, Marcador, Caminho, Polígono, Medir, Salvar imagem. No canto direito, os botões **Projeto**, que abre as configurações do projeto, e **Programa**, que abre as configurações do programa.
 - **Controles**, no canto do globo: bússola, 3D, + e −.
 - **Barra de baixo**: coordenadas do ponto sob o mouse, elevação, avisos e altitude da câmera.
 
@@ -75,7 +75,7 @@ Um projeto pode ter até 200 MB. Acima disso, o programa não grava e avisa. O a
 
 ### Configurações do projeto
 
-Clique no ícone de engrenagem da barra de ferramentas, ou vá em **Ferramentas > Configurações do projeto…**. Ali você muda o **Nome**, as **Unidades**, o formato das **Coordenadas** e se o **Mostrar relevo 3D** fica ligado. A mudança fica salva no projeto.
+Clique em **Projeto** na barra de ferramentas, ou vá em **Ferramentas > Configurações do projeto…**. Ali você muda o **Nome**, as **Unidades**, o formato das **Coordenadas** e se o **Mostrar relevo 3D** fica ligado. A mudança fica salva no projeto.
 
 ## Navegar no globo
 
@@ -107,6 +107,7 @@ Essas teclas são fixas e não podem ser trocadas.
 - **3D**: alterna entre ver o globo de lado, inclinado, e ver de cima.
 - **+**: aproxima.
 - **−**: afasta.
+- **Visão padrão**: volta ao local inicial do projeto, com o norte para cima e a vista de cima. Projetos feitos antes da versão 0.3.0 voltam à vista do Brasil.
 
 Os mesmos comandos estão no menu **Ver**, com os nomes Norte para cima, Inclinar ou ver de cima, Aproximar e Afastar.
 
@@ -228,7 +229,7 @@ Em **Adicionar mapa**, ou em **Adicionar > Mapa da web…**, abre uma janela com
 - **Mapas prontos**: Satélite (NASA), Ruas (OpenStreetMap) e Topográfico (OpenTopoMap). Clicar em um mapa só o escolhe; para adicioná-lo ao projeto, use **Adicionar ao projeto**.
 - **Favoritos**: os mapas que você marcou com **Favoritar**. Os favoritos valem para todos os projetos, e cabem até 100.
 - **Por tema**: uma seção para cada tema dos mapas prontos: Satélite, Ruas e Topográfico.
-- **Catálogo na internet**: a busca em um catálogo público de mapas, o NextGIS QMS. Veja abaixo.
+- **Catálogo na internet**: a lista de todos os mapas de um catálogo público, o NextGIS QMS, por link e WMS (mais de mil), com filtro por tipo. Veja abaixo.
 
 A janela tem uma busca por nome ou lugar. Nas seções de mapas prontos, favoritos e temas, ela filtra a lista. **Buscar**, ou a tecla Enter, em qualquer seção envia o texto ao catálogo na internet e abre a seção **Catálogo na internet** com o resultado. **Fechar** fica no alto da janela.
 
@@ -237,6 +238,8 @@ Clicar em um mapa da lista só o escolhe e abre o detalhe dele: fonte, licença,
 Uma licença não informada não quer dizer uso livre. Quando o catálogo não diz como o mapa pode ser usado, o detalhe mostra **Licença não informada**. Antes de usar em trabalho ou publicar imagens, confira com o responsável pelo mapa. A licença também pode mudar com a versão do mapa, então confira a que aparece no detalhe. A licença mostrada no catálogo foi informada por quem cadastrou o mapa: a tela diz **Informada por quem cadastrou o mapa no catálogo.**, e o nome do site de origem aparece ao lado dos links de licença e de termos. Quando o mapa é um serviço WMS do catálogo, o detalhe também mostra as taxas e as restrições de uso que o serviço informa. Ao abrir o mesmo mapa pelos favoritos, essas informações não aparecem.
 
 Alguns mapas do catálogo não abrem no programa. O detalhe diz o motivo. Os mais comuns são: o mapa não informa a projeção dos mapas da web (EPSG:3857); o programa só abre mapas TMS (XYZ) e WMS; o endereço usa um formato que o programa não abre; o endereço leva a chave de acesso de outra pessoa. Serviços de grandes empresas de mapas ficam de fora do catálogo, porque não há confirmação de que o dono permita o uso em outros programas.
+
+Ao abrir a seção **Catálogo na internet**, a lista de mapas aparece, com o filtro **Tipo** (Todos, Por link ou WMS). Digitar e apertar **Buscar** filtra pelo texto. Limpar a busca volta à lista. Se parte da lista não carregar, aparece um aviso com o botão **Tentar de novo**.
 
 Catálogo: NextGIS QMS (qms.nextgis.com). Pelo catálogo, a lista de mapas de um serviço WMS vai até 10 MB. Se for maior, use **Colar um endereço**.
 
@@ -311,7 +314,23 @@ Em um KML, ainda não aparecem imagens sobrepostas, modelos 3D, passeios, ícone
 - Até 10 mil lugares por leitura. Se houver mais, o excesso fica de fora e o aviso informa.
 - Até 2 milhões de pontos, contando os vértices de linhas e áreas.
 
+Em projetos com muitos pontos (mais ou menos 40 mil), o contorno aparece simplificado quando você está longe e ganha detalhe ao aproximar. Isso muda só o desenho na tela: o projeto, a exportação, a medição e a ficha usam todos os pontos. Se o desenho do globo falhar, veja **Quando o desenho do globo falha**. Não há garantia de que qualquer tamanho abre: arquivos muito grandes podem não caber na memória do computador.
+
 Quando algo não pode ser lido, o aviso mostra o que ficou de fora, com o título **Não mostrado**.
+
+### Quando o desenho do globo falha
+
+Se o desenho do globo falhar, por falta de memória ou por um problema da placa de vídeo, o programa tenta refazê-lo sozinho, sem fechar o projeto. O que você vê depende de quantas falhas seguidas houve:
+
+- Na primeira falha, o globo volta com tudo desenhado, mas com contornos menos detalhados e sem seguir o relevo.
+- Na segunda, ficam só as linhas e áreas mais leves, além dos marcadores.
+- Na terceira, ficam só os marcadores.
+- Na quarta, nenhum lugar aparece no globo.
+- Na quinta, o globo para. Feche e abra o projeto de novo para voltar.
+
+Depois de 5 minutos sem falhar, a contagem recomeça e o desenho completo volta. Se o globo falhar de novo logo depois dessa volta, o desenho completo não volta mais até você reabrir o projeto.
+
+Nada disso muda os dados do projeto, e a última edição é salva quando só o globo falha. Se o programa inteiro for encerrado, por exemplo por falta de memória, não há essa garantia. Na primeira falha, o aviso diz **O desenho do globo falhou e foi refeito. Nada do seu projeto foi perdido.** A partir da segunda, diz **O globo teve um problema e pode não estar mostrando tudo.**
 
 ### Sistema de coordenadas, de forma simples
 
@@ -360,7 +379,7 @@ Os dados ligados entram como links para o endereço deles. Se algum desses ender
 
 ## Configurações
 
-Abra as configurações pela tela inicial, no botão **Configurações**, ou dentro de um projeto, em **Ferramentas > Configurações do programa…**. As configurações valem para todos os projetos. A janela tem o mesmo formato da Documentação: o índice das seções fica à esquerda, o texto à direita, e o botão **Fechar** fica no alto. As mudanças valem na hora, por isso a janela não tem botão **Concluir**. As seções aparecem nesta ordem:
+Abra as configurações pela tela inicial, no botão **Configurações**, ou dentro de um projeto, no botão **Programa** da barra de ferramentas ou em **Ferramentas > Configurações do programa…**. As configurações valem para todos os projetos. A janela tem o mesmo formato da Documentação: o índice das seções fica à esquerda, o texto à direita, e o botão **Fechar** fica no alto. As mudanças valem na hora, por isso a janela não tem botão **Concluir**. As seções aparecem nesta ordem:
 
 - **Aparência**: Igual ao sistema, Claro ou Escuro. Logo abaixo, **Tamanho da fonte**: Pequena, Normal, Grande ou Muito grande. O tamanho vale para todas as telas, inclusive as janelas, e fica salvo.
 - **Formatos**: como coordenadas e endereços são copiados e mostrados. Veja **Formatos**.
@@ -434,7 +453,7 @@ O globo também se move pelo teclado, como descrito em **Navegar no globo**. Nor
 
 ## Desfazer e refazer
 
-**Ctrl+Z** desfaz a última mudança, e **Ctrl+Y** ou **Ctrl+Shift+Z** refaz. São até 100 passos, só nesta sessão do projeto: ao fechar o projeto, o histórico some. A posição da câmera não entra no desfazer. O menu **Editar** mostra os mesmos comandos, com o nome da ação que será desfeita.
+**Ctrl+Z** desfaz a última mudança, e **Ctrl+Y** ou **Ctrl+Shift+Z** refaz. São até 100 passos, só nesta sessão do projeto: ao fechar o projeto, o histórico some. Há também um limite de memória: em projetos muito grandes, podem caber menos de 100 passos. A posição da câmera não entra no desfazer. O menu **Editar** mostra os mesmos comandos, com o nome da ação que será desfeita.
 
 Em um campo de texto, Ctrl+Z e Ctrl+Y valem para o texto. Durante um desenho, Ctrl+Z tira o último ponto. No menu **Editar**, esse item aparece como **Desfazer: último ponto**. Com uma ferramenta de desenho ligada, desfazer só tira pontos e nunca mexe no projeto. Com uma janela aberta, o desfazer não muda nada por baixo dela.
 
@@ -480,7 +499,7 @@ O projeto fica no lugar do computador que você escolheu. O programa não envia 
 ### O que sai do computador
 
 - **Tela inicial**: as miniaturas dos mapas prontos são desenhos que vêm no programa, e não são baixadas de nenhum servidor de mapas. Também saem sozinhas a frase da tela inicial e a procura de atualizações, se essas opções estiverem ligadas.
-- **Catálogo de mapas**: só ao apertar **Buscar** ou Enter, em qualquer seção da janela, o texto digitado vai para o NextGIS QMS (qms.nextgis.com). Ao escolher um mapa da lista, os dados dele são pedidos ao catálogo. Se for um serviço WMS, o programa também pede ao servidor do mapa a lista de camadas. Ao colar o endereço de um mapa comum, o servidor só é contatado depois que você adiciona o mapa.
+- **Catálogo de mapas**: a lista de mapas é baixada do NextGIS QMS (qms.nextgis.com) quando você abre a seção **Catálogo na internet**, e nunca antes. Só ao apertar **Buscar** ou Enter, em qualquer seção da janela, o texto digitado vai para o mesmo serviço. Ao escolher um mapa da lista, os dados dele são pedidos ao catálogo. Se for um serviço WMS, o programa também pede ao servidor do mapa a lista de camadas. Ao colar o endereço de um mapa comum, o servidor só é contatado depois que você adiciona o mapa.
 - **Mapas**: os servidores de cada mapa que você escolheu, inclusive os adicionados pelo catálogo e pelos favoritos, recebem os pedidos das imagens. Entre os mapas prontos, estão o satélite da NASA, o OpenStreetMap e o OpenTopoMap. Escolher um mapa do catálogo também consulta o nome do servidor dele no DNS, o serviço que converte nomes em endereços de rede. Como em qualquer site, eles veem o endereço de rede do seu computador. Em um serviço WMS, a lista de mapas é pedida ao servidor ao clicar em **Ver mapas do serviço**, e as imagens são pedidas quando o mapa aparece no globo.
 - **Relevo**: quando o relevo está ligado, o programa baixa os dados de altura do Terrain Tiles, hospedado pela Amazon.
 - **Busca por nome**: o texto digitado vai para o Nominatim, um serviço de busca de nomes e endereços do OpenStreetMap. Só as coordenadas em um dos formatos aceitos, listados em **Buscar**, não saem do computador. Qualquer outro texto, inclusive um CEP, sai para a busca de lugares. Um texto só com números que não é coordenada não sai.
@@ -529,7 +548,7 @@ Configurações, lista de recentes, permissões da rede local e favoritos de map
 
 ### Procurar e atualizar
 
-Em **Configurações > Atualizações**, clique em **Procurar atualizações**. Se houver uma versão nova, aparece a lista do que mudou. O botão **Baixar e reiniciar** atualiza o programa e o abre de novo.
+Em **Configurações > Atualizações**, clique em **Procurar atualizações**. Ao lado do botão aparece o texto **Versão atual:** seguido do número do programa. Se houver uma versão nova, aparece a lista do que mudou. O botão **Baixar e reiniciar** atualiza o programa e o abre de novo.
 
 Na versão pelo código, esse jeito de atualizar funciona para cópias baixadas pelo Git. Se a pasta do programa veio de um arquivo ZIP, o programa avisa que não dá para atualizar por ali.
 

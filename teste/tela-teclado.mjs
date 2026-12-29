@@ -1,7 +1,7 @@
 // Globo pelo teclado, desfazer e refazer, ícone do marcador, itens ocultos pela fonte, números na busca e nomes com
-// caracteres de direção, no programa de verdade. PARTE=1 (teclado), 2 (desfazer e outros) ou 3 (avisos, desenho e direção) roda só aquela parte; sem PARTE, tudo.
+// caracteres de direção, no programa de verdade. PARTE=1 (teclado), 2 (desfazer e outros) ou 3 (avisos, desenho e direção) ou 4 (botões do topo e visão padrão) roda só aquela parte; sem PARTE, tudo.
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { abrirPrograma, arquivo, ate, espera, ler, limpar } from './programa.mjs';
 
@@ -110,7 +110,7 @@ try {
   await desfazer(); await ate('um passo', () => ler().mapas[0].alfa === 1);
   await refazer(); await ate('refaz opacidade', () => ler().mapas[0].alfa < 0.5);
   // Nome do projeto e Ctrl+Z dentro do campo.
-  await js(`document.querySelector('[aria-label="Configurações"]').click()`); await espera(200);
+  await js(`document.querySelector('[aria-label="Configurações do projeto"]').click()`); await espera(200);
   await a.digitar('dialog[open] input', 'Teclado 2'); await a.digitar('dialog[open] input', 'Teclado 23'); await desfazer(); await espera(1200); assert.notEqual(ler().nome, 'Teclado', 'com janela aberta, o projeto não é desfeito');
   await a.clicar('Concluir'); await ate('nome', () => ler().nome.startsWith('Teclado 2')); await desfazer(); await ate('nome desfeito em um passo', () => ler().nome === 'Teclado');
   await js(`document.querySelector('.busca input').focus()`); const antes = JSON.stringify(ler().mapas); await desfazer(); await espera(1200); assert.equal(JSON.stringify(ler().mapas), antes, 'no campo, Ctrl+Z é do campo'); await js('document.activeElement.blur()');
@@ -194,6 +194,59 @@ try {
   await a.clicar('Arquivo'); await a.clicar('Exportar lugares em KML…'); await a.contem('senha ou chave');
   [sujo, texto] = await limpos(); assert.equal(sujo, false); assert.match(texto, /Rio Azul/); assert.match(texto, /\/%E2%80%AEgnp\.kml/); await a.foto('tec-11-segredo'); await a.clicar('Cancelar');
   console.log('ok  D-209: avisos sem inversão, endereço codificado');
+  }
+  if (parte(4)) {
+  const clicar = (rotulo) => js(`(()=>{const b=document.querySelector('[aria-label="${rotulo}"]');b.focus();b.click()})()`).then(() => espera(400));
+  const aberta = () => js(`[...document.querySelectorAll('dialog[open]')].map(d=>d.getAttribute('aria-label'))`);
+  await clicar('Configurações do programa'); assert.deepEqual(await aberta(), ['Configurações do GloboLivre']); await a.clicar('Fechar').catch(() => a.clicar('Concluir')); await espera(300);
+  await clicar('Configurações do projeto'); assert.deepEqual(await aberta(), ['Configurações do projeto']);
+  assert.ok(!(await js(`document.querySelector('dialog[open]').innerText`)).includes('Configurações do programa')); await a.clicar('Concluir'); await espera(200);
+  assert.deepEqual(await js(`[...document.querySelectorAll('.ferramentas button')].slice(-2).map(b=>b.textContent)`), ['Projeto', 'Programa']); await a.foto('tec-12-topo');
+  console.log('ok  D-195: programa e projeto têm botões próprios no topo');
+
+  // D-198: a versão ao lado do botão, também na janela pequena com a maior fonte.
+  await a.main.js(`(()=>{const j=process.mainModule.require('electron').BrowserWindow.getAllWindows()[0];j.unmaximize();j.setSize(940,620)})();0`);
+  await js(`document.documentElement.style.setProperty('--f','1.3')`); await espera(300);
+  await clicar('Configurações do programa'); await a.clicar('Atualizações'); await espera(300);
+  const versao = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+  assert.ok(await js(`(()=>{const d=document.querySelector('.atualizacoes'),b=d.querySelector('button').getBoundingClientRect(),s=d.querySelector('.procurar span'),r=s.getBoundingClientRect();return s.textContent==='Versão atual: ${versao}'&&r.width>0&&r.bottom<=innerHeight&&r.right<=innerWidth&&s.scrollWidth<=s.clientWidth+1&&(r.left>=b.right||r.top>=b.bottom)})()`));
+  await a.foto('tec-16-versao'); await a.clicar('Fechar'); await js(`document.documentElement.style.setProperty('--f','1')`); await espera(200);
+  console.log('ok  D-198: versão ao lado de Procurar atualizações');
+
+  const inicio = ler().inicio, menu = async () => JSON.stringify(await menuEditar());
+  assert.ok(Math.abs(inicio.lat + 15) < 0.01 && Math.abs(inicio.lon + 52) < 0.01, 'o projeto guarda onde começou');
+  const longe = async () => { await js(`document.querySelector('.cena').focus()`); for (const k of ['ArrowRight', 'ArrowRight', 'ArrowDown']) await tecla(k); await clicar('Aproximar'); await clicar('Inclinar'); await espera(2500); assert.ok(Math.abs(ler().camera.lon - inicio.lon) > 1); };
+  const voltou = () => ate('visão padrão', () => { const c = ler().camera; return Math.abs(c.lat - inicio.lat) < 0.01 && Math.abs(c.lon - inicio.lon) < 0.01 && Math.abs(c.altura / inicio.altura - 1) < 0.01 && Math.min(c.direcao % 360, 360 - (c.direcao % 360)) < 0.2 && c.inclinacao < -89; }, 15_000);
+  const historico = await menu();
+  await longe(); await clicar('Visão padrão'); await voltou(); await a.foto('tec-13-visao-padrao');
+  await longe(); await a.clicar('Ver'); await a.clicar('Visão padrão'); await voltou();
+  assert.equal(await menu(), historico, 'não entra no desfazer'); assert.deepEqual(ler().inicio, inicio);
+  // Projeto antigo, sem o campo: volta à visão do Brasil, de qualquer lugar.
+  await a.clicar('← Projetos'); await a.contem('Novo projeto');
+  const { inicio: _, ...antigo } = ler(); writeFileSync(arquivo, JSON.stringify({ ...antigo, camera: { lon: 10, lat: 40, altura: 80_000, direcao: 120, inclinacao: -30 } }));
+  await ate('recentes', () => existe('.recente')); await js(`document.querySelector('.recente').click()`); await a.contem('Altitude da câmera'); await espera(1500);
+  await clicar('Visão padrão'); await voltou(); assert.equal(ler().inicio, undefined);
+  console.log('ok  D-200: visão padrão pelo botão e pelo menu, projeto antigo e histórico');
+
+  // D-205: uma falha de desenho provocada vira aviso em palavras comuns.
+  await js(`(()=>{window.avisados=[];new MutationObserver(()=>{const t=document.querySelector('.avisos')?.innerText;if(t)avisados.push(t)}).observe(document.body,{subtree:true,childList:true,characterData:true})})()`);
+  const falhar = () => js(`(()=>{const p=WebGL2RenderingContext.prototype,o=p.clear;p.clear=function(){p.clear=o;throw new RangeError('Array buffer allocation failed')}})()`).then(() => clicar('Aproximar'));
+  const avisado = (t) => ate(`aviso "${t}"`, () => js(`avisados.some(x=>x.includes(${JSON.stringify(t)}))`));
+  await falhar(); await avisado('O desenho do globo falhou e foi refeito. Nada do seu projeto foi perdido.'); await espera(2000);
+  await falhar(); await avisado('pode não estar mostrando tudo'); await a.contem('pode não estar mostrando tudo'); await espera(1500); await a.foto('tec-15-falha-parcial');
+  assert.ok(!(await a.texto()).match(/Rendering|RangeError/));
+  a.tela.erros.length = 0; // os erros provocados
+  console.log('ok  D-205: avisos de falha no desenho');
+
+  // Globo que não sabe dizer onde está a câmera: a edição é gravada e a pessoa sai sem pergunta.
+  const antesCamera = ler().camera, relevo = ler().relevo;
+  await js(`(()=>{const e=document.querySelector('.cena');let f=e[Object.keys(e).find(k=>k.startsWith('__reactFiber'))];
+    for(;f;f=f.return)for(let h=f.memoizedState;h&&typeof h==='object';h=h.next){const g=h.memoizedState?.current;if(g&&typeof g.irPara==='function'){g.camera=()=>{throw new Error('globo quebrado')};window.quebrado=true}}})()`);
+  assert.ok(await js('window.quebrado'));
+  await js(`window.perguntas=0;window.confirm=()=>{perguntas++;return false}`);
+  await js(`[...document.querySelectorAll('.lateral label')].find(l=>l.textContent==='Relevo 3D').querySelector('input').click();[...document.querySelectorAll('button')].find(b=>b.textContent==='← Projetos').click()`);
+  await a.contem('Novo projeto'); assert.equal(await js('perguntas'), 0); assert.equal(ler().relevo, !relevo); assert.deepEqual(ler().camera, antesCamera);
+  console.log('ok  falha ao ler a câmera não impede de gravar e sair');
   }
   assert.deepEqual(a.tela.erros, []);
 } catch (e) {

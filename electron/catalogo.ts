@@ -7,6 +7,11 @@ export const BASE = 'https://qms.nextgis.com/api/v1/geoservices/';
 export const MAX_RESPOSTA = 2 * 1024 * 1024;
 export const PRAZO = 15_000;
 const MAX_GUARDADOS = 100;
+/** Na lista completa: itens por página (o máximo do catálogo) e teto de páginas por tipo, hoje 5 (TMS) e 1 (WMS). */
+export const PAGINA_COMPLETA = 200;
+export const MAX_PAGINAS = 20;
+export const PRAZO_COMPLETO = 60_000; // a lista toda, não cada página
+const DEMOROU = 'O catálogo demorou demais para responder.';
 const INCOMPREENSIVEL = 'O catálogo respondeu algo que o programa não entende.';
 
 type Consultar = (url: string, sinal: AbortSignal) => Promise<unknown>;
@@ -30,7 +35,7 @@ export function consultarPelaRede(pedir: Pedir, prazo = PRAZO): Consultar {
       texto = Buffer.concat(partes).toString('utf8');
     } catch (e) {
       if (cancelar.aborted) throw new Error(PROCURA_CANCELADA);
-      if (limite.aborted) throw new Error('O catálogo demorou demais para responder.');
+      if (limite.aborted) throw new Error(DEMOROU);
       if (e instanceof Error && /catálogo/.test(e.message)) throw e;
       throw new Error('Não foi possível consultar o catálogo de mapas. Confira a conexão.');
     }
@@ -60,13 +65,17 @@ export class DoCatalogo {
   }
 }
 
+export interface Completo { itens: ItemCatalogo[]; total: number; incompleto: boolean }
+
 export class Catalogo {
+  private lista: Promise<Completo> | null = null; // em andamento, ou inteira
   private guardados = new Map<string, unknown>(); // por endereço, só nesta execução
   private procura: AbortController | null = null;
   private consultar: Consultar;
   private apontaParaLocal: (url: string) => Promise<boolean>;
-  constructor(consultar: Consultar, apontaParaLocal: (url: string) => Promise<boolean>) {
-    this.consultar = consultar; this.apontaParaLocal = apontaParaLocal;
+  private prazoCompleto: number;
+  constructor(consultar: Consultar, apontaParaLocal: (url: string) => Promise<boolean>, prazoCompleto = PRAZO_COMPLETO) {
+    this.consultar = consultar; this.apontaParaLocal = apontaParaLocal; this.prazoCompleto = prazoCompleto;
   }
 
   private async obter<T>(url: string, ler: (v: unknown) => T, sinal: AbortSignal): Promise<T> {
@@ -85,6 +94,52 @@ export class Catalogo {
     const q = new URLSearchParams({ format: 'json', search: (typeof texto === 'string' ? texto : '').trim().slice(0, 100), limit: String(POR_PAGINA), offset: String((n - 1) * POR_PAGINA) });
     if (tipo === 'tms' || tipo === 'wms') q.set('type', tipo);
     return this.obter(`${BASE}?${q}`, lerLista, this.procura.signal);
+  }
+
+  /** Todos os TMS e WMS. Quem pede enquanto a consulta anda espera a mesma; só a lista inteira fica guardada. */
+  completo(): Promise<Completo> {
+    this.lista ??= this.listar().then(
+      (r) => { if (r.incompleto) this.lista = null; return r; },
+      (e) => { this.lista = null; throw e; },
+    );
+    return this.lista;
+  }
+
+  private async listar(): Promise<Completo> {
+    // Só o prazo total cancela a lista: procurar não. A espera termina nele mesmo que um pedido não atenda ao sinal.
+    const prazo = new AbortController();
+    let vencer!: (erro: Error) => void;
+    const vencido = new Promise<never>((_, falha) => { vencer = falha; });
+    vencido.catch(() => {});
+    const relogio = setTimeout(() => { prazo.abort(); vencer(new Error(DEMOROU)); }, this.prazoCompleto);
+    const achados = new Map<number, ItemCatalogo>();
+    let falha: unknown;
+    let incompleto = false;
+    const pagina = async (tipo: 'tms' | 'wms', n: number): Promise<number> => {
+      if (prazo.signal.aborted) { incompleto = true; return 0; }
+      try {
+        const q = new URLSearchParams({ format: 'json', type: tipo, limit: String(PAGINA_COMPLETA), offset: String(n * PAGINA_COMPLETA) });
+        const r = lerLista(await Promise.race([vencido, this.consultar(`${BASE}?${q}`, prazo.signal)]), PAGINA_COMPLETA);
+        for (const i of r.itens) if (i.tipo === tipo) achados.set(i.id, i);
+        return r.total;
+      } catch (e) { falha ??= prazo.signal.aborted ? new Error(DEMOROU) : e; incompleto = true; return 0; }
+    };
+    const tipos = ['tms', 'wms'] as const;
+    // A primeira página de cada tipo diz quantas faltam. Nunca há mais de dois pedidos ao mesmo tempo.
+    const totais = await Promise.all(tipos.map((t) => pagina(t, 0)));
+    const resto = tipos.flatMap((tipo, i) => {
+      const paginas = Math.ceil(totais[i] / PAGINA_COMPLETA);
+      if (paginas > MAX_PAGINAS) incompleto = true;
+      return Array.from({ length: Math.max(0, Math.min(paginas, MAX_PAGINAS) - 1) }, (_, n) => [tipo, n + 1] as const);
+    });
+    const trabalhar = async () => { for (let p = resto.shift(); p; p = resto.shift()) await pagina(...p); };
+    await Promise.all([trabalhar(), trabalhar()]);
+    clearTimeout(relogio);
+    // Sem falha de pedido e sem nada: o catálogo anunciou mais do que se busca e não mandou item algum.
+    if (!achados.size && incompleto) throw falha ?? new Error(INCOMPREENSIVEL);
+    const ordem = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
+    const itens = [...achados.values()].sort((a, b) => ordem.compare(a.nome, b.nome) || a.id - b.id);
+    return { itens, total: itens.length, incompleto };
   }
 
   async detalhar(id: unknown): Promise<DetalheBruto> {

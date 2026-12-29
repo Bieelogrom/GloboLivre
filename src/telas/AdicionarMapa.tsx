@@ -2,10 +2,11 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { api, mensagem } from '../api';
 import { CATALOGO, novoMapa, POR_PAGINA, MAX_PAGINA, type DetalheCatalogo, type ItemCatalogo, type TipoBusca } from '../comum/catalogo';
 import { MAX_FAVORITOS, type Favorito } from '../comum/config';
-import type { Mapa } from '../comum/projeto';
+import { formatarContagem, type Mapa } from '../comum/projeto';
 import type { CamadaWms } from '../comum/wms';
 import { ColarEndereco } from './ColarEndereco';
 import { DetalheMapa, SITUACOES, temLicenca, TIPOS, type Escolhido } from './DetalheMapa';
+import './AdicionarMapa.css';
 
 // Licença e termos conferidos nas páginas apontadas em `termosUrl` e `licencaUrl`.
 const INFORMADO: Record<string, { tema: string; licenca: string; licencaUrl: string; termosUrl: string }> = {
@@ -18,12 +19,17 @@ const PRONTOS: (Favorito & { tema: string })[] = CATALOGO.map((m) => ({
 }));
 const TEMAS = [...new Set(PRONTOS.map((m) => m.tema))];
 const FILTROS: [TipoBusca, string][] = [['todos', 'Todos'], ['tms', 'Por link'], ['wms', 'WMS']];
+const SEM_CATALOGO = 'Não foi possível falar com o catálogo. Confira a internet.';
+const falhaDoCatalogo = (e: unknown) => { const erro = mensagem(e); return erro.startsWith('Não foi possível consultar') ? SEM_CATALOGO : erro; };
 const semAcento = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 type Secao = 'colar' | 'prontos' | 'favoritos' | 'internet' | `tema:${string}`;
 /** Uma linha da lista: um mapa guardado no programa (`local`) ou um item do catálogo (`item`). */
 type Entrada = { chave: string; local: Favorito; item?: undefined } | { chave: string; item: ItemCatalogo; local?: undefined };
 interface Busca { texto: string; tipo: TipoBusca; itens: ItemCatalogo[]; pagina: number; total: number; procurando: boolean; erro: string }
+
+/** A lista completa, pedida quando a pessoa abre a parte do catálogo. */
+interface Lista { itens: ItemCatalogo[]; incompleto: boolean; carregando: boolean; erro: string }
 
 const local = (m: Favorito): Entrada => ({ chave: m.url, local: m });
 const doItem = (item: ItemCatalogo): Entrada => ({ chave: `catalogo:${item.id}`, item });
@@ -37,6 +43,7 @@ export function AdicionarMapa({ ref, mapas, aoAdicionar }: {
   const [favoritos, setFavoritos] = useState<Favorito[]>([]);
   const [recado, setRecado] = useState('');
   const [busca, setBusca] = useState<Busca | null>(null);
+  const [todos, setTodos] = useState<Lista | null>(null);
   const [escolha, setEscolha] = useState<Entrada | null>(null);
   const [detalhes, setDetalhes] = useState<Record<number, DetalheCatalogo | string>>({}); // texto: a falha
   const [tentativa, setTentativa] = useState(0);
@@ -50,13 +57,38 @@ export function AdicionarMapa({ ref, mapas, aoAdicionar }: {
   useEffect(() => { void api.favoritos().then(setFavoritos).catch(console.error); }, []);
   useEffect(() => () => { pedido.current++; }, []);
 
+  // A janela fica montada o tempo todo: a lista só é pedida com ela aberta.
+  const [janelaAberta, setJanelaAberta] = useState(false);
+  const pedidoDaLista = useRef(0);
+  useEffect(() => {
+    const d = ref.current!;
+    const olho = new MutationObserver(() => setJanelaAberta(d.open));
+    olho.observe(d, { attributes: true, attributeFilter: ['open'] });
+    return () => olho.disconnect();
+  }, []);
+  async function carregar() {
+    const meu = ++pedidoDaLista.current;
+    setTodos((l) => ({ itens: l?.itens ?? [], incompleto: false, carregando: true, erro: '' }));
+    try {
+      const r = await api.catalogoCompleto();
+      if (meu !== pedidoDaLista.current) return;
+      setTodos({ itens: r.itens, incompleto: r.incompleto, carregando: false, erro: '' });
+    } catch (e) {
+      if (meu !== pedidoDaLista.current) return;
+      setTodos((l) => ({ itens: l?.itens ?? [], incompleto: false, carregando: false, erro: falhaDoCatalogo(e) }));
+    }
+  }
+  const naLista = secao === 'internet' && !busca; // sem busca, a parte do catálogo mostra a lista completa
+  useEffect(() => { if (naLista && !todos && ref.current?.open) void carregar(); }, [naLista, janelaAberta]);
+  const erroNaTela = secao !== 'internet' ? '' : busca ? busca.erro : todos?.erro ?? '';
+
   const termo = semAcento(texto.trim());
   // Na falha da internet, os mapas guardados aparecem todos: é o que sobra para usar.
-  const semFiltro = secao === 'internet' && !!busca?.erro;
+  const semFiltro = !!erroNaTela;
   const passa = (m: Favorito) => (tipo === 'todos' || m.tipo === tipo) && (semFiltro || !termo || semAcento(`${m.nome} ${m.descricao} ${m.fonte}`).includes(termo));
   // Um mapa pronto guardado como favorito usa os dados atuais do programa.
   const guardados = favoritos.map((f) => PRONTOS.find((p) => p.url === f.url) ?? f);
-  const locaisVisiveis = secao !== 'internet' || !!busca;
+  const locaisVisiveis = secao !== 'internet' || !!busca || !!erroNaTela;
   const grupos: [string, Entrada[]][] = [];
   if (locaisVisiveis) {
     if (!secao.startsWith('tema:')) grupos.push(['Favoritos', guardados.filter(passa).map(local)]);
@@ -69,7 +101,8 @@ export function AdicionarMapa({ ref, mapas, aoAdicionar }: {
   }
   const nosLocais = grupos.reduce((n, [, l]) => n + l.length, 0);
   // Itens que o programa não abre ficam de fora; o total do catálogo os conta, por isso não é mostrado.
-  const achados = secao === 'internet' && busca ? busca.itens.filter((i) => i.tipo !== 'outro' && (tipo === 'todos' || i.tipo === tipo)) : [];
+  const doCatalogo = secao !== 'internet' ? [] : busca?.itens ?? todos?.itens ?? [];
+  const achados = doCatalogo.filter((i) => i.tipo !== 'outro' && (tipo === 'todos' || i.tipo === tipo));
   grupos.push(['No catálogo', achados.map(doItem)]);
   const temMais = !!busca && busca.pagina < MAX_PAGINA && busca.pagina * POR_PAGINA < busca.total;
 
@@ -138,7 +171,7 @@ export function AdicionarMapa({ ref, mapas, aoAdicionar }: {
     } catch (e) {
       const erro = mensagem(e);
       if (meu !== pedido.current || erro === 'Procura cancelada.') return;
-      setBusca((b) => b && { ...b, procurando: false, erro: erro.startsWith('Não foi possível consultar') ? 'Não foi possível falar com o catálogo. Confira a internet.' : erro });
+      setBusca((b) => b && { ...b, procurando: false, erro: falhaDoCatalogo(e) });
     }
   }
   function buscar() {
@@ -147,6 +180,21 @@ export function AdicionarMapa({ ref, mapas, aoAdicionar }: {
     void procurar(texto.trim(), tipo, 1);
   }
   const tentarBusca = () => void procurar(busca!.texto, busca!.tipo, busca!.pagina + 1);
+  function digitar(t: string) {
+    setTexto(t);
+    if (secao === 'colar') ir('prontos');
+    if (t || !busca) return;
+    pedido.current++;
+    setBusca(null);
+    setEscolha(null);
+    setAberto(false);
+  }
+  /** Ao fechar, o que ainda vem da internet é descartado; ao reabrir, a lista é pedida de novo. */
+  function largarLista() {
+    if (!todos?.carregando) return;
+    pedidoDaLista.current++;
+    setTodos(todos.itens.length ? { ...todos, carregando: false, incompleto: true } : null);
+  }
   function cancelarBusca() {
     pedido.current++;
     setBusca(busca?.itens.length ? { ...busca, procurando: false } : null);
@@ -202,7 +250,12 @@ export function AdicionarMapa({ ref, mapas, aoAdicionar }: {
   }
 
   const contagem = () => {
-    if (secao !== 'internet' || !busca) return '';
+    if (secao !== 'internet') return '';
+    if (!busca) {
+      if (!todos || todos.carregando) return 'Carregando o catálogo…';
+      const n = achados.length;
+      return n ? `${formatarContagem(n)} ${n === 1 ? 'mapa' : 'mapas'} no catálogo.` : todos.itens.length ? 'Nenhum mapa desse tipo no catálogo.' : '';
+    }
     if (busca.procurando) return 'Procurando no catálogo…';
     const n = achados.length, quantos = n === 1 ? '1 mapa' : `${n} mapas`;
     // O texto mudou e a busca não: diz de que busca é o que está na tela.
@@ -218,13 +271,13 @@ export function AdicionarMapa({ ref, mapas, aoAdicionar }: {
   const fechar = () => ref.current?.close(); // fechar pela janela devolve o foco a quem a abriu
 
   return (
-    <dialog ref={ref} className="janela-dupla catalogo adicionar-mapa" aria-label="Adicionar mapa" onClose={() => { setAberto(false); setRecado(''); if (busca?.procurando) cancelarBusca(); }}
+    <dialog ref={ref} className="janela-dupla catalogo adicionar-mapa" aria-label="Adicionar mapa" onClose={() => { setAberto(false); setRecado(''); if (busca?.procurando) cancelarBusca(); largarLista(); }}
       // Em um campo de busca, o primeiro Esc só limparia o texto: aqui ele fecha a janela.
       onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); fechar(); } }}>
       <header>
         <h2>Adicionar mapa</h2>
         <input ref={campo} type="search" name="busca-mapas" aria-label="Buscar mapas" placeholder="Buscar mapas por nome ou lugar" value={texto} maxLength={100} spellCheck={false}
-          onChange={(e) => { setTexto(e.target.value); if (secao === 'colar') ir('prontos'); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); buscar(); } }} />
+          onChange={(e) => digitar(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); buscar(); } }} />
         <button type="button" className="contorno" onClick={buscar}>Buscar</button>
         <button type="button" className="contorno" onClick={fechar}>Fechar</button>
       </header>
@@ -251,16 +304,18 @@ export function AdicionarMapa({ ref, mapas, aoAdicionar }: {
             {/* Sempre montada: o leitor de tela só anuncia mudanças em uma área que já estava na tela. */}
             <p className="nota cat-contagem" role="status">{contagem()}</p>
             {secao === 'internet' && busca && tipo !== busca.tipo && <p className="nota cat-contagem">Aperte Buscar para procurar com esse tipo.</p>}
-            {grupos.map(([nome, l]) => l.length > 0 && <div key={nome}><h3>{nome}</h3>{l.map(linha)}</div>)}
-            {secao === 'internet' && !busca && <div className="cat-recado">
-              <p>Escreva um nome ou lugar no campo de busca e aperte Buscar.</p>
-              <p className="nota">A busca na internet envia só o texto digitado ao catálogo NextGIS QMS.</p>
+            {grupos.map(([nome, l]) => l.length > 0 && <div key={nome} className={l.length > 100 ? 'cat-longa' : undefined}><h3>{nome}</h3>{l.map(linha)}</div>)}
+            {naLista && texto.trim() && !todos?.erro && <p className="nota cat-contagem">Aperte Buscar para procurar esse texto no catálogo.</p>}
+            {naLista && (!todos || todos.carregando) && <p className="nota cat-contagem">A lista vem do catálogo NextGIS QMS. A busca envia a ele só o texto digitado.</p>}
+            {naLista && todos?.incompleto && <div className="cat-recado">
+              <p className="erro" role="alert">A lista veio incompleta: faltam mapas.</p>
+              <button type="button" className="contorno" onClick={() => { campo.current?.focus(); void carregar(); }}>Tentar de novo</button>
             </div>}
             {secao === 'internet' && busca?.procurando && <div className="cat-recado"><button type="button" className="contorno" onClick={cancelarBusca}>Cancelar busca</button></div>}
-            {secao === 'internet' && busca?.erro && <div className="cat-recado">
-              <p className="erro" role="alert">{busca.erro}</p>
+            {erroNaTela && <div className="cat-recado">
+              <p className="erro" role="alert">{erroNaTela}</p>
               <p>Os mapas prontos e os favoritos continuam na lista.</p>
-              <button type="button" className="contorno" onClick={tentarBusca}>Tentar de novo</button>
+              <button type="button" className="contorno" onClick={() => (busca ? tentarBusca() : void carregar())}>Tentar de novo</button>
               {botaoColar}
             </div>}
             {vazioNaInternet && <div className="cat-recado">

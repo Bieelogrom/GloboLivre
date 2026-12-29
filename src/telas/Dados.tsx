@@ -3,6 +3,7 @@ import { SISTEMAS, sistemaConhecido } from '../comum/coordenadas';
 import { semSegredo } from '../comum/enderecos';
 import { erroUrlDados, type Ligacao, type Pasta } from '../comum/projeto';
 import { NotaSegredo } from './Avisos';
+import { Icone } from './Icone';
 
 const INTERVALOS: [number, string][] = [[0, 'Só ao abrir ou quando eu pedir'], [1, 'A cada minuto'], [5, 'A cada 5 minutos'], [15, 'A cada 15 minutos'], [60, 'A cada hora']];
 const useModal = () => {
@@ -36,7 +37,7 @@ export function AdicionarDados({ aoArquivo, aoCopiar, aoLigar, aoFechar }: { aoA
     <dialog ref={ref} aria-label="Adicionar dados" onClose={aoFechar}>
       <h2>Adicionar dados</h2>
       <p>Aceita KML, KMZ, GeoJSON, Shapefile (.shp ou .zip), GeoPackage e MapInfo.</p>
-      <div className="prontos"><button onClick={() => { aoFechar(); aoArquivo(); }}>Escolher arquivo do computador…</button></div>
+      <button type="button" className="escolher-arquivo" onClick={() => { aoFechar(); aoArquivo(); }}><Icone nome="documento" />Escolher arquivo do computador…</button>
       <form onSubmit={enviar} noValidate>
         <h3>Ou use um endereço</h3>
         <label>Endereço<input name="endereco" value={url} spellCheck={false} placeholder="https://servidor/dados.kml" onChange={(e) => { setUrl(e.target.value); setErro(''); }} /></label>

@@ -118,7 +118,7 @@ dialog .acoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 
 .configuracoes .conteudo > fieldset > legend { font-size: calc(19px * var(--f)); }
 .opcoes { display: flex; gap: 20px; } .opcoes label { display: flex; align-items: center; gap: 7px; font-weight: 400; } .opcoes input { width: 17px; height: 17px; }
 .configuracoes .marcar { font-weight: 400; } .contorno { border: 1px solid var(--borda); } .contorno:hover:enabled { background: var(--realce); }
-.atualizacoes { display: grid; gap: 8px; justify-items: start; margin-top: 10px; } .atualizacoes ul { list-style: disc; padding-left: 20px; max-height: 120px; overflow-y: auto; }
+.atualizacoes { display: grid; gap: 8px; justify-items: start; margin-top: 10px; } .atualizacoes .procurar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; } .atualizacoes ul { list-style: disc; padding-left: 20px; max-height: 120px; overflow-y: auto; }
 .limite { color: var(--sol); font-weight: 600; }
 .seta { padding: 2px 5px; flex: none; } .alvo { outline: 2px dashed var(--coral); outline-offset: -2px; border-radius: 8px; } .ir > svg { flex: none; }
 .ligacao { border-top: 1px solid var(--linha); margin-top: 8px; padding-top: 6px; } .nota { font-size: calc(13px * var(--f)); color: var(--suave); } .ligacao .nota, .ligacao .erro { padding-left: 24px; font-size: calc(13px * var(--f)); }
@@ -247,6 +247,9 @@ dialog > form > .acoes { position: sticky; bottom: -24px; z-index: 1; margin: 0 
 .foco-do-globo { position: absolute; inset: 0; border: 3px solid var(--sol); pointer-events: none; }
 
 /* Adicionar dados: a escolha do arquivo tem aparência de botão. */
-.prontos { display: grid; gap: 8px; margin: 14px 0 20px; }
-.prontos button { background: var(--campo); border: 1px solid var(--linha); text-align: left; }
-.prontos button:hover { border-color: var(--coral); }
+/* Botão cheio, na cor do texto: não se confunde com um campo de digitar nem com o botão principal da janela. */
+.escolher-arquivo { display: flex; align-items: center; gap: 9px; margin: 14px 0 20px; padding: 10px 16px; background: var(--texto); color: var(--fundo); }
+.escolher-arquivo:hover { opacity: .88; } .escolher-arquivo svg { flex: none; width: calc(20px * var(--f)); height: calc(20px * var(--f)); }
+/* Índice das Configurações: ícone ao lado do nome. */
+.configuracoes nav button { display: flex; align-items: center; gap: 9px; }
+.configuracoes nav svg { flex: none; width: calc(20px * var(--f)); height: calc(20px * var(--f)); }

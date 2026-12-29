@@ -138,10 +138,11 @@ export function lerItem(v: unknown): ItemCatalogo | null {
   };
 }
 
-export function lerLista(v: unknown): { itens: ItemCatalogo[]; total: number } {
+/** `maximo`: quantos itens foram pedidos; o que passar disso é ignorado. */
+export function lerLista(v: unknown, maximo = POR_PAGINA): { itens: ItemCatalogo[]; total: number } {
   const d = objeto(v);
   if (!Array.isArray(d.results)) throw new Error('O catálogo respondeu algo que o programa não entende.');
-  const itens = d.results.slice(0, POR_PAGINA).map(lerItem).filter((x) => x !== null);
+  const itens = d.results.slice(0, maximo).map(lerItem).filter((x) => x !== null);
   return { itens, total: typeof d.count === 'number' && Number.isSafeInteger(d.count) && d.count >= 0 ? d.count : itens.length };
 }
 

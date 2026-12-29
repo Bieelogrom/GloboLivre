@@ -297,6 +297,7 @@ function registrarCanais() {
     return baixar(url, origem, (u, anterior) => porteiro.conferirDownload(u, anterior), origem === 'catalogo:' ? limitesDoCatalogo() : {});
   });
   atender('procurarMapas', (texto: unknown, tipo: unknown, pagina: unknown) => catalogo.procurar(texto, tipo, pagina));
+  atender('catalogoCompleto', () => catalogo.completo());
   atender('detalharMapa', async (id: unknown) => {
     const d = await catalogo.detalhar(id);
     doCatalogo.anotar(d.mapa?.url, d.wms?.url);

@@ -1,0 +1,2 @@
+/* A lista completa do catálogo passa de mil linhas: o que está fora da vista não é desenhado. */
+.cat-longa .cat-item { content-visibility: auto; contain-intrinsic-size: auto 48px; }

@@ -139,3 +139,19 @@ test('D-210: levar a opacidade e voltar no mesmo gesto não deixa passo nem desc
   assert.equal(s.desfazer(), 'mudar a opacidade de “Mapa”');
   assert.equal(s.p.mapas[0].alfa, 1);
 });
+
+test('D-200: o local inicial é opcional, conferido na leitura, e não muda a versão', () => {
+  const de = (inicio?: unknown) => lerProjeto({ formato: 'globolivre-projeto', versao: 1, inicio });
+  assert.deepEqual(de({ lon: -46, lat: -23, altura: 50_000 }).inicio, { lon: -46, lat: -23, altura: 50_000, direcao: 0, inclinacao: -90 });
+  assert.equal(de({ lon: 999, lat: -999, altura: 5 }).inicio!.lon, 180);
+  for (const ruim of [undefined, null, 'x', {}, { lon: '1', lat: 2, altura: 3 }, { lon: 1, lat: 2 }]) assert.ok(!('inicio' in de(ruim)), JSON.stringify(ruim));
+});
+
+test('D-200: local inicial com valores absurdos é deixado de fora ou trazido para os limites', () => {
+  const de = (inicio: unknown) => lerProjeto({ formato: 'globolivre-projeto', versao: 1, inicio }).inicio;
+  const bom = { lon: -46, lat: -23, altura: 50_000 };
+  for (const ruim of [7, true, [], [1, 2, 3], 'aqui', { ...bom, lat: NaN }, { ...bom, lon: Infinity }, { ...bom, altura: '50000' }, { ...bom, altura: null }, { lat: -23, altura: 5 }])
+    assert.equal(de(ruim), undefined, String(JSON.stringify(ruim)));
+  assert.deepEqual(de({ lon: 1e308, lat: -1e308, altura: 1e308, direcao: 1e308, inclinacao: 'torta' }), { lon: 180, lat: -90, altura: 1e8, direcao: 360, inclinacao: -90 });
+  assert.equal(de({ ...bom, altura: -1e308 })!.altura, 1);
+});

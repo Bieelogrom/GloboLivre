@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { BASE, Catalogo, consultarPelaRede, DoCatalogo, MAX_RESPOSTA } from '../electron/catalogo.ts';
+import { BASE, Catalogo, consultarPelaRede, DoCatalogo, MAX_PAGINAS, MAX_RESPOSTA } from '../electron/catalogo.ts';
 import { Porteiro, Resolvedor } from '../electron/porteiro.ts';
 import { lerFavoritos } from '../src/comum/config.ts';
 import { temSegredo } from '../src/comum/enderecos.ts';
@@ -210,4 +210,89 @@ test('D-175: um detalhe de WMS por vez; o anterior falha como cancelado', async 
   assert.ok((await segundo).mapa);
   const erro = umWmsPorVez(async () => bruto, async () => { throw 'grande demais'; }, String);
   assert.equal((await erro(1)).motivo, 'grande demais');
+});
+
+/** Um catálogo de mentira, com `n` itens de cada tipo. `falhar` diz quais pedidos dão erro. */
+function falso(n: { tms: number; wms: number }, falhar: (tipo: string, offset: number) => boolean = () => false) {
+  const pedidos: string[] = [];
+  let ativos = 0, maximo = 0;
+  const c = new Catalogo(async (url) => {
+    pedidos.push(url);
+    maximo = Math.max(maximo, ++ativos);
+    await new Promise((ok) => setTimeout(ok, 2));
+    ativos--;
+    const q = new URL(url).searchParams, tipo = q.get('type') as 'tms' | 'wms', de = Number(q.get('offset'));
+    if (falhar(tipo, de)) throw new Error('Não foi possível consultar o catálogo de mapas. Confira a conexão.');
+    const results = Array.from({ length: Math.max(0, Math.min(Number(q.get('limit')), n[tipo] - de)) }, (_, i) => ({ id: (tipo === 'wms' ? 100_000 : 0) + de + i + 1, type: tipo, name: `Mapa ${n[tipo] - de - i}` }));
+    return { count: n[tipo], results };
+  }, async () => false);
+  return { c, pedidos, maximo: () => maximo };
+}
+
+test('lista completa: todas as páginas, dois pedidos por vez, em ordem e sem repetir, guardada', async () => {
+  const { c, pedidos, maximo } = falso({ tms: 950, wms: 164 });
+  assert.equal(pedidos.length, 0); // criar não consulta
+  const [a, b] = await Promise.all([c.completo(), c.completo()]);
+  assert.equal(a, b);
+  assert.deepEqual([pedidos.length, maximo(), a.total, a.itens.length, a.incompleto], [6, 2, 1114, 1114, false]);
+  assert.equal(pedidos[0], `${BASE}?format=json&type=tms&limit=200&offset=0`);
+  assert.deepEqual(a.itens.slice(0, 3).map((i) => i.nome), ['Mapa 1', 'Mapa 1', 'Mapa 2']);
+  assert.equal(a.itens.at(-1)!.nome, 'Mapa 950');
+  assert.equal(await c.completo(), a);
+  assert.equal(pedidos.length, 6);
+
+  const repetido = new Catalogo(async (url) => ({ count: 1, results: [{ id: 5, type: new URL(url).searchParams.get('type'), name: 'A' }, { id: 5, type: 'tms', name: 'A' }, { id: 6, type: 'wfs', name: 'B' }] }), async () => false);
+  assert.deepEqual((await repetido.completo()).itens.map((i) => i.id), [5]);
+});
+
+test('lista completa: parte que falha vem como incompleta, tudo que falha é erro, e nada disso fica guardado', async () => {
+  let quebrado = true;
+  const parcial = falso({ tms: 500, wms: 10 }, (tipo, de) => quebrado && tipo === 'tms' && de === 200);
+  const a = await parcial.c.completo();
+  assert.deepEqual([a.incompleto, a.total], [true, 310]);
+  quebrado = false;
+  const b = await parcial.c.completo();
+  assert.deepEqual([b.incompleto, b.total], [false, 510]);
+  assert.equal(parcial.pedidos.length, 8);
+
+  const semWms = await falso({ tms: 3, wms: 3 }, (tipo) => tipo === 'wms').c.completo();
+  assert.deepEqual([semWms.incompleto, semWms.total], [true, 3]);
+
+  let fora = true;
+  const nada = falso({ tms: 3, wms: 3 }, () => fora);
+  await assert.rejects(nada.c.completo(), /Confira a conexão/);
+  fora = false;
+  assert.equal((await nada.c.completo()).total, 6);
+});
+
+test('lista completa: teto de páginas, e procurar não a cancela', async () => {
+  const enorme = falso({ tms: 1_000_000, wms: 0 });
+  const lista = enorme.c.completo();
+  await enorme.c.procurar('x', 'tms', 1);
+  const r = await lista;
+  assert.equal(r.incompleto, true);
+  assert.equal(r.total, MAX_PAGINAS * 200);
+  assert.equal(enorme.pedidos.filter((u) => u.includes('limit=200')).length, MAX_PAGINAS + 1);
+});
+
+test('lista completa: prazo total; devolve o que veio, ou o aviso de demora', async () => {
+  const pedidos: string[] = [];
+  let presas = (_offset: number) => true;
+  const c = new Catalogo(async (url) => {
+    pedidos.push(url);
+    const q = new URL(url).searchParams, de = Number(q.get('offset'));
+    if (presas(de)) return new Promise(() => {}); // nem olha o cancelamento
+    return { count: 1000, results: [{ id: de + 1, type: q.get('type'), name: 'A' }] };
+  }, async () => false, 40);
+  await assert.rejects(c.completo(), /demorou demais/);
+  assert.equal(pedidos.length, 2); // vencido o prazo, nada mais é pedido
+  presas = (de) => de > 0;
+  const r = await c.completo();
+  assert.deepEqual([r.incompleto, r.total], [true, 1]);
+  assert.equal(pedidos.length, 6);
+});
+
+test('lista completa: sem itens e com total acima do teto, o erro tem mensagem', async () => {
+  const c = new Catalogo(async () => ({ count: 1_000_000, results: [] }), async () => false);
+  await assert.rejects(c.completo(), /não entende/);
 });
